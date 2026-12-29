@@ -46,7 +46,7 @@ from agent_practice_docs.semantic.provider import (
     PRODUCTION_PINNED_REVISION,
 )
 from agent_practice_docs.semantic.settings import load_search_settings
-from agent_practice_docs.semantic.settings_environment import (
+from agent_practice_docs.semantic.variables import (
     document_batch_limit as document_batch_limit,
 )
 

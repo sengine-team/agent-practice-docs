@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.semantic import settings_environment, settings_file
+from agent_practice_docs.semantic import settings_file, variables
 from agent_practice_docs.semantic.settings_values import (
     DEFAULT_UNLOAD_SEC,
     DEVICES,
@@ -54,44 +54,32 @@ def _pick[T](value: T | None, var: str, from_file: T | None, default: T) -> Sett
 
 def _resolve_endpoints(
     environ: Mapping[str, str], values: settings_file.FileValues
-) -> tuple[
-    Setting[Path | None],
-    Setting[RemoteEndpoint | None],
-    tuple[str, ...],
-]:
+) -> tuple[Setting[Path | None], Setting[RemoteEndpoint | None], tuple[str, ...]]:
     unset_path: Setting[Path | None] = Setting(None, "default")
     unset_remote: Setting[RemoteEndpoint | None] = Setting(None, "default")
     socket_vars = tuple(
         name
-        for name in (settings_environment.SOCKET_DIR_VAR, settings_environment.SOCKET_ID_VAR)
-        if settings_environment.clean(environ, name)
+        for name in (variables.SOCKET_DIR, variables.SOCKET_ID)
+        if variables.clean(environ, name)
     )
-    raw_env = settings_environment.clean(environ, settings_environment.ENDPOINT_VAR)
+    raw_env = variables.clean(environ, variables.ENDPOINT)
     if raw_env == "auto" or (raw_env.startswith("unix:///") and raw_env != "unix:///"):
         unix = None if raw_env == "auto" else Path(raw_env.removeprefix("unix://"))
         return (
-            Setting(unix, "environment", settings_environment.ENDPOINT_VAR),
+            Setting(unix, "environment", variables.ENDPOINT),
             unset_remote,
-            (settings_environment.ENDPOINT_VAR, *socket_vars),
+            (variables.ENDPOINT, *socket_vars),
         )
     if raw_env:
         if (remote := parse_remote_endpoint(raw_env)) is not None:
-            return (
-                unset_path,
-                Setting(remote, "environment", settings_environment.ENDPOINT_VAR),
-                socket_vars,
-            )
+            return (unset_path, Setting(remote, "environment", variables.ENDPOINT), socket_vars)
         logger.warning(
             "unparseable %s=%r ignored; endpoint comes from file or default",
-            settings_environment.ENDPOINT_VAR,
+            variables.ENDPOINT,
             raw_env,
         )
     if socket_vars:
-        return (
-            Setting(None, "environment", socket_vars[0]),
-            unset_remote,
-            socket_vars,
-        )
+        return (Setting(None, "environment", socket_vars[0]), unset_remote, socket_vars)
     if values.remote_endpoint is not None:
         return unset_path, Setting(values.remote_endpoint, "file"), ()
     if values.endpoint is not None:
@@ -105,13 +93,11 @@ def _resolve(
     values = (
         settings_file.read_file(file, environ) if file is not None else settings_file.FileValues()
     )
-    env_mode = settings_environment.mode(environ)
+    env_mode = variables.mode(environ)
     endpoint, remote_endpoint, endpoint_variables = _resolve_endpoints(environ, values)
-    start_val: Start | None = (
-        "never" if environ.get(settings_environment.CONNECT_ONLY_VAR) == "1" else None
-    )
-    token_raw = settings_environment.clean(environ, settings_environment.TOKEN_VAR)
-    if settings_environment.CONTROL_CHARS.search(token_raw):
+    start_val: Start | None = "never" if environ.get(variables.CONNECT_ONLY) == "1" else None
+    token_raw = variables.clean(environ, variables.TOKEN)
+    if variables.CONTROL_CHARS.search(token_raw):
         token_raw = ""
     return SemanticSettings(
         mode=_pick(
@@ -122,46 +108,34 @@ def _resolve(
         ),
         daemon_forced=env_mode is not None and env_mode[2],
         device=_pick(
-            DEVICES.get(
-                settings_environment.clean(environ, settings_environment.DEVICE_VAR).lower()
-            ),
-            settings_environment.DEVICE_VAR,
+            DEVICES.get(variables.clean(environ, variables.DEVICE).lower()),
+            variables.DEVICE,
             values.device,
             "auto",
         ),
         endpoint=endpoint,
         endpoint_variables=endpoint_variables,
-        start=_pick(start_val, settings_environment.CONNECT_ONLY_VAR, values.start, "auto"),
+        start=_pick(start_val, variables.CONNECT_ONLY, values.start, "auto"),
         unload_after_sec=_pick(
-            settings_environment.idle_sec(environ),
-            settings_environment.IDLE_VAR,
-            values.unload_after_sec,
-            DEFAULT_UNLOAD_SEC,
+            variables.idle_sec(environ), variables.IDLE, values.unload_after_sec, DEFAULT_UNLOAD_SEC
         ),
-        inproc_fallback=settings_environment.clean(
-            environ, settings_environment.FALLBACK_VAR
-        ).lower()
-        == "inproc",
+        inproc_fallback=variables.clean(environ, variables.FALLBACK).lower() == "inproc",
         file=file,
         user_file=user_file,
         remote_endpoint=remote_endpoint,
         fallback=_pick(
-            FALLBACKS.get(
-                settings_environment.clean(environ, settings_environment.FALLBACK_VAR).lower()
-            ),
-            settings_environment.FALLBACK_VAR,
+            FALLBACKS.get(variables.clean(environ, variables.FALLBACK).lower()),
+            variables.FALLBACK,
             values.fallback,
             "local",
         ),
         token_file=_pick(
-            settings_environment.parse_token_file(
-                settings_environment.clean(environ, settings_environment.TOKEN_FILE_VAR), environ
-            ),
-            settings_environment.TOKEN_FILE_VAR,
+            variables.parse_token_file(variables.clean(environ, variables.TOKEN_FILE), environ),
+            variables.TOKEN_FILE,
             values.token_file,
             None,
         ),
-        token=Setting(token_raw, "environment", settings_environment.TOKEN_VAR)
+        token=Setting(token_raw, "environment", variables.TOKEN)
         if token_raw
         else Setting(None, "default"),
     )
@@ -171,9 +145,7 @@ type _CacheKey = tuple[tuple[str, ...], Path, Path | None, Path | None, int, int
 _CACHE: dict[_CacheKey, SemanticSettings] = {}
 
 
-def load_semantic_settings(
-    environ: Mapping[str, str] | None = None,
-) -> SemanticSettings:
+def load_semantic_settings(environ: Mapping[str, str] | None = None) -> SemanticSettings:
     """Resolve settings from *environ* (default ``os.environ``), the file in effect and defaults.
 
     Results are cached on the relevant variables plus the file's path, modification time and
@@ -189,7 +161,7 @@ def load_semantic_settings(
             raise SettingsError(f"{file}: cannot read settings file: {error}") from error
         mtime_ns, size = info.st_mtime_ns, info.st_size
     key: _CacheKey = (
-        tuple(env.get(name, "") for name in settings_environment.RELEVANT_VARS),
+        tuple(env.get(name, "") for name in variables.RELEVANT),
         settings_file.SYSTEM_SETTINGS_PATH,
         user_file,
         file,
@@ -207,9 +179,7 @@ def load_semantic_settings(
 _WARNED_ERRORS: set[str] = set()
 
 
-def load_search_settings(
-    environ: Mapping[str, str] | None = None,
-) -> SemanticSettings:
+def load_search_settings(environ: Mapping[str, str] | None = None) -> SemanticSettings:
     """Resolve settings for search, falling back to lexical mode when the file is invalid.
 
     Search, ``status`` and ``reindex`` keep working with a broken settings file: the mode
@@ -222,7 +192,7 @@ def load_search_settings(
         return load_semantic_settings(env)
     except SettingsError as error:
         message = str(error)
-    explicit = settings_environment.clean(env, settings_environment.CONFIG_VAR)
+    explicit = variables.clean(env, variables.CONFIG)
     user_file = settings_file.user_file_path(env)
     file = Path(explicit).absolute() if explicit else settings_file.first_present(user_file)
     if message not in _WARNED_ERRORS:
@@ -234,9 +204,5 @@ def load_search_settings(
         )
     fallback = _resolve(env, None, user_file)
     return replace(
-        fallback,
-        mode=Setting("lexical", "file"),
-        daemon_forced=False,
-        file=file,
-        error=message,
+        fallback, mode=Setting("lexical", "file"), daemon_forced=False, file=file, error=message
     )

@@ -47,28 +47,52 @@ loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 
 [[module]]
 name = "semantic-daemon-files"
-paths = ["src/agent_practice_docs/semantic/daemon_files.py"]
+paths = [
+  "src/agent_practice_docs/semantic/daemon_client/versions.py",
+  "src/agent_practice_docs/semantic/daemon_connect.py",
+  "src/agent_practice_docs/semantic/daemon_files.py",
+  "src/agent_practice_docs/semantic/daemon_framing.py",
+  "src/agent_practice_docs/semantic/daemon_names.py",
+  "src/agent_practice_docs/semantic/daemon_ownership.py",
+  "src/agent_practice_docs/semantic/daemon_stale.py",
+  "src/agent_practice_docs/semantic/provider.py",
+]
 tests = ["tests/semantic/test_embed_daemon_socket_files.py"]
-owns = "Manage daemon socket, metadata and process identity files."
+owns = "Name the served model and the daemon's socket, and manage its files, connections, framing and process identity."
 budget_lines = 1163
 reason = "Measured 1011 nonblank source and test lines plus 15 percent."
 capabilities = ["crypto", "network", "subprocess"]
 consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
 may_import = ["core", "semantic", "query-budget"]
-public = ["src/agent_practice_docs/semantic/daemon_files.py"]
+public = [
+  "src/agent_practice_docs/semantic/daemon_client/versions.py",
+  "src/agent_practice_docs/semantic/daemon_connect.py",
+  "src/agent_practice_docs/semantic/daemon_files.py",
+  "src/agent_practice_docs/semantic/daemon_framing.py",
+  "src/agent_practice_docs/semantic/daemon_names.py",
+  "src/agent_practice_docs/semantic/daemon_ownership.py",
+  "src/agent_practice_docs/semantic/daemon_stale.py",
+  "src/agent_practice_docs/semantic/provider.py",
+]
 exceptions = []
 
 [[module]]
 name = "semantic-daemon-shutdown"
-paths = ["src/agent_practice_docs/semantic/daemon_client/shutdown.py"]
+paths = [
+  "src/agent_practice_docs/semantic/daemon_client/recorded_process.py",
+  "src/agent_practice_docs/semantic/daemon_client/shutdown.py",
+]
 tests = ["tests/semantic/daemon_client/control/test_embed_daemon_kill.py", "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py"]
-owns = "Stop, kill and reap the local embedding daemon."
+owns = "Identify, stop, kill and reap the local embedding daemon."
 budget_lines = 1120
 reason = "Measured 974 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
 consumers = ["semantic-daemon-client"]
-may_import = ["semantic-daemon-files", "semantic-daemon-requests", "semantic"]
-public = ["src/agent_practice_docs/semantic/daemon_client/shutdown.py"]
+may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-requests"]
+public = [
+  "src/agent_practice_docs/semantic/daemon_client/recorded_process.py",
+  "src/agent_practice_docs/semantic/daemon_client/shutdown.py",
+]
 exceptions = []
 
 [[module]]
@@ -801,7 +825,7 @@ budget_lines = 1466
 reason = "Measured 1275 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
 capabilities = ["database", "network", "subprocess"]
-consumers = ["unassigned", "semantic-daemon-requests", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-rules", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold", "index-db-baseline", "workflows-cleanup"]
+consumers = ["unassigned", "semantic-daemon-requests", "semantic-daemon-shutdown", "scripts", "retrieval-trials", "semantic", "index", "retrieval", "memory", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "writing", "semantic-daemon-client", "semantic-embedding", "workflows-maintenance", "writing-scan", "writing-rules", "writing-check", "writing-edit", "index-store", "memory-search", "retrieval-rerank-trials", "workflows-promotion-transaction", "workflows-promotion-values", "semantic-daemon-files", "plugin-packaging", "workflows-scaffold", "index-db-baseline", "workflows-cleanup"]
 may_import = []
 public = [
   "src/agent_practice_docs/core/config.py",
@@ -833,18 +857,21 @@ tests = [
 # The base both sides share. Listing the flat files without __init__.py keeps this contract
 # off the daemon_client/ and embedding/ subpackages, as for workflows/.
 paths = [
-  "src/agent_practice_docs/semantic/provider.py",
   "src/agent_practice_docs/semantic/settings.py",
+  "src/agent_practice_docs/semantic/settings_file.py",
+  "src/agent_practice_docs/semantic/settings_values.py",
+  "src/agent_practice_docs/semantic/variables.py",
 ]
 budget_lines = 555
 reason = "Measured 483 nonblank lines plus 15 percent."
-owns = "Resolve semantic settings and describe embedding providers."
+owns = "Resolve semantic settings from the environment, the machine file and defaults."
 capabilities = ["network"]
 consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "index", "retrieval", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance", "index-store", "semantic-daemon-files", "semantic-daemon-shutdown"]
-may_import = ["core"]
+may_import = []
 public = [
-  "src/agent_practice_docs/semantic/provider.py",
   "src/agent_practice_docs/semantic/settings.py",
+  "src/agent_practice_docs/semantic/settings_values.py",
+  "src/agent_practice_docs/semantic/variables.py",
 ]
 exceptions = []
 
@@ -855,16 +882,23 @@ tests = [
   "tests/semantic/daemon_client/test_embed_daemon_requests.py",
   "tests/semantic/daemon_client/test_embed_daemon_version.py",
 ]
-paths = ["src/agent_practice_docs/semantic/daemon_client/client.py", "src/agent_practice_docs/semantic/daemon_client/versions.py"]
+paths = [
+  "src/agent_practice_docs/semantic/daemon_client/client.py",
+  "src/agent_practice_docs/semantic/daemon_client/recovery.py",
+  "src/agent_practice_docs/semantic/daemon_client/remote_daemon.py",
+  "src/agent_practice_docs/semantic/daemon_client/timeouts.py",
+]
 budget_lines = 555
 reason = "Split from semantic-daemon-client, so that stopping a daemon no longer imports the module that starts one."
-owns = "Send requests to the embedding daemon over its socket or remote endpoint, and compare its version with this package."
+owns = "Send requests to the embedding daemon over its socket or remote endpoint, with deadlines and retries."
 capabilities = ["network"]
 consumers = ["semantic-daemon-client", "semantic-daemon-shutdown", "semantic-embedding", "interfaces-cli"]
 may_import = ["core", "semantic", "semantic-daemon-files", "query-budget"]
 public = [
   "src/agent_practice_docs/semantic/daemon_client/client.py",
-  "src/agent_practice_docs/semantic/daemon_client/versions.py",
+  "src/agent_practice_docs/semantic/daemon_client/recovery.py",
+  "src/agent_practice_docs/semantic/daemon_client/remote_daemon.py",
+  "src/agent_practice_docs/semantic/daemon_client/timeouts.py",
 ]
 exceptions = []
 
@@ -888,7 +922,14 @@ tests = [
   "tests/semantic/test_peer_credentials.py",
 ]
 # semantic/control.py is the public entry module for ensure_daemon (installed hosts call it).
-paths = ["src/agent_practice_docs/semantic/daemon_client/control.py", "src/agent_practice_docs/semantic/daemon_client/report.py", "src/agent_practice_docs/semantic/control.py"]
+paths = [
+  "src/agent_practice_docs/semantic/control.py",
+  "src/agent_practice_docs/semantic/daemon_client/control.py",
+  "src/agent_practice_docs/semantic/daemon_client/daemon_state.py",
+  "src/agent_practice_docs/semantic/daemon_client/readiness.py",
+  "src/agent_practice_docs/semantic/daemon_client/report.py",
+  "src/agent_practice_docs/semantic/daemon_client/startup.py",
+]
 budget_lines = 734
 reason = "Measured 1121 nonblank lines plus 15 percent."
 owns = "Reach, start and report the shared embedding daemon from a client process without loading the model."
@@ -898,7 +939,10 @@ may_import = ["core", "semantic", "semantic-daemon-requests", "semantic-daemon-f
 public = [
   "src/agent_practice_docs/semantic/control.py",
   "src/agent_practice_docs/semantic/daemon_client/control.py",
+  "src/agent_practice_docs/semantic/daemon_client/daemon_state.py",
+  "src/agent_practice_docs/semantic/daemon_client/readiness.py",
   "src/agent_practice_docs/semantic/daemon_client/report.py",
+  "src/agent_practice_docs/semantic/daemon_client/startup.py",
 ]
 exceptions = []
 

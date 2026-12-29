@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from agent_practice_docs.interfaces.cli.common import HOST_CWD_VAR
 from agent_practice_docs.interfaces.cli.errors import fail
 from agent_practice_docs.writing.check.inbound import link_source_paths
 from agent_practice_docs.writing.check.payload import repo_of
@@ -38,7 +39,7 @@ def writing_path(path: Path, label: str) -> Path:
     if visible_roots is None:
         return path
     # The launcher may use a different working directory if the caller's is hidden.
-    caller_cwd = None if path.is_absolute() else os.environ.get("AGENT_PRACTICE_DOCS_HOST_CWD")
+    caller_cwd = None if path.is_absolute() else os.environ.get(HOST_CWD_VAR)
     if caller_cwd:
         path = Path(caller_cwd) / path
     try:

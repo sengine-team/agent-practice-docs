@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from agent_practice_docs.semantic import daemon_ownership, settings_environment
+from agent_practice_docs.semantic import daemon_ownership, variables
 from agent_practice_docs.semantic.provider import (
     PRODUCTION_DIM,
     PRODUCTION_MODEL_ID,
@@ -172,7 +172,7 @@ def socket_path(
 
 
 def _socket_id_pinned() -> bool:
-    return settings_environment.SOCKET_ID_VAR in load_semantic_settings().endpoint_variables
+    return variables.SOCKET_ID in load_semantic_settings().endpoint_variables
 
 
 def _socket_identity() -> str:
@@ -184,12 +184,12 @@ def _socket_identity() -> str:
     """
     if not _socket_id_pinned():
         return "machine"
-    return f"id:{os.environ.get(settings_environment.SOCKET_ID_VAR, '').strip()}"
+    return f"id:{os.environ.get(variables.SOCKET_ID, '').strip()}"
 
 
 def socket_dir_location() -> Path:
     """Return the socket directory path without creating or checking it."""
-    configured = settings_environment.clean(os.environ, settings_environment.SOCKET_DIR_VAR)
+    configured = variables.clean(os.environ, variables.SOCKET_DIR)
     if configured:
         return Path(configured).expanduser()
     runtime_dir = os.environ.get("XDG_RUNTIME_DIR")

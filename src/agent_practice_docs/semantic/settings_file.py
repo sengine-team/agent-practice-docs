@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.semantic import settings_environment
+from agent_practice_docs.semantic import variables
 from agent_practice_docs.semantic.settings_values import (
     DEVICES,
     FALLBACKS,
@@ -47,10 +47,10 @@ class FileValues:
 
 
 def user_file_path(environ: Mapping[str, str]) -> Path | None:
-    xdg = settings_environment.clean(environ, "XDG_CONFIG_HOME")
+    xdg = variables.clean(environ, "XDG_CONFIG_HOME")
     base = Path(xdg) if xdg and Path(xdg).is_absolute() else None
     if base is None:
-        home = settings_environment.home_dir(environ)
+        home = variables.home_dir(environ)
         base = None if home is None else home / ".config"
     return None if base is None else base / "agent-practice-docs" / "config.toml"
 
@@ -74,13 +74,11 @@ def _exists(path: Path) -> bool:
 def locate(environ: Mapping[str, str]) -> tuple[Path | None, Path | None]:
     """Return the file in effect (or ``None``) and the user lookup path (``None`` if unknown)."""
     user_file = user_file_path(environ)
-    explicit = settings_environment.clean(environ, settings_environment.CONFIG_VAR)
+    explicit = variables.clean(environ, variables.CONFIG)
     if explicit:
         path = Path(explicit).absolute()
         if not _exists(path):
-            raise SettingsError(
-                f"{settings_environment.CONFIG_VAR} points at {path}, which does not exist"
-            )
+            raise SettingsError(f"{variables.CONFIG} points at {path}, which does not exist")
         return path, user_file
     candidates = (SYSTEM_SETTINGS_PATH,) if user_file is None else (user_file, SYSTEM_SETTINGS_PATH)
     for candidate in candidates:
@@ -89,16 +87,8 @@ def locate(environ: Mapping[str, str]) -> tuple[Path | None, Path | None]:
     return None, user_file
 
 
-_MODES: dict[str, Mode] = {
-    "shared": "shared",
-    "inproc": "inproc",
-    "lexical": "lexical",
-}
-
-
+_MODES: dict[str, Mode] = {"shared": "shared", "inproc": "inproc", "lexical": "lexical"}
 _STARTS: dict[str, Start] = {"auto": "auto", "never": "never"}
-
-
 _ENDPOINT_EXPECTED = "auto, unix:///absolute/path.sock, tcp://host:port or http://host:port"
 
 
@@ -169,36 +159,21 @@ def _file_endpoint(path: Path, raw: str | None) -> tuple[Path | None, RemoteEndp
     raise _invalid(path, "endpoint", raw, _ENDPOINT_EXPECTED)
 
 
-def _choice[T](
-    path: Path, table: Mapping[str, object], key: str, mapping: Mapping[str, T], expected: str
-) -> T | None:
-    raw = _text(path, table, key)
-    if raw is None:
-        return None
-    if raw in mapping:
-        return mapping[raw]
-    raise _invalid(path, key, raw, expected)
-
-
 def read_file(path: Path, environ: Mapping[str, str] | None = None) -> FileValues:
     table = _semantic_table(path)
-    mode = _choice(path, table, "mode", _MODES, "shared, inproc or lexical")
-    device = _choice(path, table, "device", DEVICES, "auto, cpu or cuda")
-    start = _choice(path, table, "start", _STARTS, "auto or never")
+    mode = _parsed(path, table, "mode", _MODES.get, "shared, inproc or lexical")
+    device = _parsed(path, table, "device", DEVICES.get, "auto, cpu or cuda")
+    start = _parsed(path, table, "start", _STARTS.get, "auto or never")
     unload = _parsed(
-        path,
-        table,
-        "unload_after",
-        parse_duration,
-        "a duration such as 90s, 15m or 2h, or never",
+        path, table, "unload_after", parse_duration, "a duration such as 90s, 15m or 2h, or never"
     )
     endpoint, remote_endpoint = _file_endpoint(path, _text(path, table, "endpoint"))
-    fallback = _choice(path, table, "fallback", FALLBACKS, "local or lexical")
+    fallback = _parsed(path, table, "fallback", FALLBACKS.get, "local or lexical")
     token_file = _parsed(
         path,
         table,
         "token_file",
-        lambda r: settings_environment.parse_token_file(r, environ),
+        lambda r: variables.parse_token_file(r, environ),
         "an absolute file path",
     )
     return FileValues(mode, device, endpoint, start, unload, remote_endpoint, fallback, token_file)

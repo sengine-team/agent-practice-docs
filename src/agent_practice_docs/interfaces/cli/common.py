@@ -33,6 +33,8 @@ if TYPE_CHECKING:
     from agent_practice_docs.index.md_state import MarkdownStateFinding
 
 
+# The directory a user ran the command from, when a wrapper changed directory first.
+HOST_CWD_VAR = "AGENT_PRACTICE_DOCS_HOST_CWD"
 SidecarOpt = Annotated[Path | None, typer.Option("--sidecar")]
 _CLI_SIDECAR: ContextVar[Path | None] = ContextVar("apd_cli_sidecar", default=None)
 

@@ -15,6 +15,7 @@ from agent_practice_docs.index.export import (
     format_neighbors,
 )
 from agent_practice_docs.interfaces.cli.common import (
+    HOST_CWD_VAR,
     SidecarOpt,
     close_backend,
     effective_sidecar,
@@ -262,7 +263,7 @@ def context_init(
     """Write bootstrap context files and the CLAUDE.md pointer if absent."""
     from agent_practice_docs.workflows.documents import scaffold
 
-    repo = Path(os.environ.get("AGENT_PRACTICE_DOCS_HOST_CWD", "")) / repo.expanduser()
+    repo = Path(os.environ.get(HOST_CWD_VAR, "")) / repo.expanduser()
     sc = effective_sidecar(sidecar)
     if sc is not None:
         res = scaffold.init_sidecar(repo, sc)
