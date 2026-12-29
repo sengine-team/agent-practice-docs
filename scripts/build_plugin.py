@@ -13,7 +13,7 @@ from pathlib import Path
 if not __package__:  # run by path, as install.sh and the justfile do
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.plugin_mcp import (
+from scripts.plugin_build.plugin_mcp import (
     CLIENT_DEVICE_CHOICES,
     DEFAULT_CLIENT_DEVICE,
     DISTRIBUTIONS,
@@ -21,7 +21,7 @@ from scripts.plugin_mcp import (
     resolve_distribution,
     validate_client_device,
 )
-from scripts.plugin_payload import (
+from scripts.plugin_build.plugin_payload import (
     copy_payload,
     manifest_path,
     plugin_root_in,
@@ -29,9 +29,9 @@ from scripts.plugin_payload import (
     write_json,
     write_manifests,
 )
-from scripts.plugin_runtime import LOCAL_BIN_DIR_ENV, RUNTIME_ROOT_ENV
-from scripts.plugin_spec import DEFAULT_WHEEL_DIR, ROOT, PluginBuildSpec
-from scripts.plugin_version import plugin_version, release_pin
+from scripts.plugin_build.plugin_runtime import LOCAL_BIN_DIR_ENV, RUNTIME_ROOT_ENV
+from scripts.plugin_build.plugin_spec import DEFAULT_WHEEL_DIR, ROOT, PluginBuildSpec
+from scripts.plugin_build.plugin_version import plugin_version, release_pin
 
 DEFAULT_REPO_URL = "https://github.com/sengine-team/agent-practice-docs"
 BUILD_MARKER = ".agent-practice-docs-plugin-build"

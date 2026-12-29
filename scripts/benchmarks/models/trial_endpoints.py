@@ -15,18 +15,18 @@ from typing import TYPE_CHECKING, Protocol, override
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from scripts.benchmarks.endpoint_responses import (
+from scripts.benchmarks.models.endpoint_responses import (
     parse_embedding_response,
     parse_rerank_response,
     validate_loopback_url,
 )
-from scripts.benchmarks.frozen_baseline import (
+from scripts.benchmarks.retrieval.frozen_baseline import (
     HttpProtocolError,
     ProvenanceError,
     RankedPath,
     apply_lifecycle_order,
 )
-from scripts.benchmarks.receipts import fingerprint
+from scripts.benchmarks.retrieval.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

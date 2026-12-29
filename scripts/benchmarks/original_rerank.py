@@ -17,19 +17,26 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal, TypedDict
 
 from agent_practice_docs.core.type_defs import is_json_value
-from scripts.benchmarks import baseline_rerank, frozen_baseline, trial_endpoints
-from scripts.benchmarks.baseline_files import add_baseline_arguments, baseline_files
-from scripts.benchmarks.original_checkpoint import (
+from scripts.benchmarks import baseline_rerank
+from scripts.benchmarks.models import trial_endpoints
+from scripts.benchmarks.rerank.original_checkpoint import (
     MODEL_ID,
     REVISION,
     WEIGHTS_SHA256,
     position_limits,
     verify_original_checkpoint,
 )
-from scripts.benchmarks.original_errors import OriginalRerankError
-from scripts.benchmarks.original_tokens import document_windows, encoding, pair_budget, token_ids
-from scripts.benchmarks.original_torch import TorchPairScorer
-from scripts.benchmarks.receipts import (
+from scripts.benchmarks.rerank.original_errors import OriginalRerankError
+from scripts.benchmarks.rerank.original_tokens import (
+    document_windows,
+    encoding,
+    pair_budget,
+    token_ids,
+)
+from scripts.benchmarks.rerank.original_torch import TorchPairScorer
+from scripts.benchmarks.retrieval import frozen_baseline
+from scripts.benchmarks.retrieval.baseline_files import add_baseline_arguments, baseline_files
+from scripts.benchmarks.retrieval.receipts import (
     validate_fresh_output,
     write_fresh_json,
 )
@@ -37,9 +44,13 @@ from scripts.benchmarks.receipts import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from scripts.benchmarks.baseline_files import BaselineFiles
-    from scripts.benchmarks.original_tokens import PairBudget, TokenEncoding, TokenizerBackend
-    from scripts.benchmarks.original_torch import PairScorer
+    from scripts.benchmarks.rerank.original_tokens import (
+        PairBudget,
+        TokenEncoding,
+        TokenizerBackend,
+    )
+    from scripts.benchmarks.rerank.original_torch import PairScorer
+    from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
 
 
 _DEFAULT_MAX_PAIR_TOKENS = 8192

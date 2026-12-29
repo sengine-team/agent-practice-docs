@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks import frozen_baseline
-from scripts.benchmarks.receipts import file_sha256
+from scripts.benchmarks.retrieval import frozen_baseline
+from scripts.benchmarks.retrieval.receipts import file_sha256
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -10,18 +10,18 @@ import pytest
 
 from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
-from scripts.benchmarks import (
+from scripts.benchmarks import baseline_rerank
+from scripts.benchmarks.models import trial_endpoints
+from scripts.benchmarks.rerank import baseline_fields
+from scripts.benchmarks.retrieval import (
     baseline_binding,
-    baseline_fields,
-    baseline_rerank,
+    dataset,
     frozen_baseline,
     frozen_index,
     frozen_replay,
-    retrieval_dataset,
-    trial_endpoints,
 )
-from scripts.benchmarks.baseline_files import BaselineFiles
-from scripts.benchmarks.receipts import fingerprint
+from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
+from scripts.benchmarks.retrieval.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -45,8 +45,8 @@ class _Transport:
         }
 
 
-def _query() -> retrieval_dataset.EvalQuery:
-    return retrieval_dataset.EvalQuery(
+def _query() -> dataset.EvalQuery:
+    return dataset.EvalQuery(
         identifier="q1",
         query="baseline rerank test",
         relevance={"docs/00.md": 3},
@@ -194,7 +194,7 @@ def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> l
 
     def load_queries(
         path: Path, *, corpus_paths: set[str], dataset_bytes: bytes
-    ) -> list[retrieval_dataset.EvalQuery]:
+    ) -> list[dataset.EvalQuery]:
         del path, corpus_paths, dataset_bytes
         return [_query()]
 
@@ -213,7 +213,7 @@ def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> l
 
     def replay(
         *,
-        queries: Sequence[retrieval_dataset.EvalQuery],
+        queries: Sequence[dataset.EvalQuery],
         index_path: Path,
         query_vectors: Mapping[str, Sequence[float]],
         diagnostic: Mapping[str, object],
@@ -227,7 +227,7 @@ def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> l
         return {path: f"title: {path}\ntext: full frozen body" for path, _text in _chunks()}
 
     monkeypatch.setattr(baseline_binding, "verify_baseline_inputs", verify)
-    monkeypatch.setattr(retrieval_dataset, "load_queries", load_queries)
+    monkeypatch.setattr(dataset, "load_queries", load_queries)
     monkeypatch.setattr(frozen_index, "frozen_chunks", frozen_chunks)
     monkeypatch.setattr(frozen_baseline, "load_baseline_query_vectors", vectors)
     monkeypatch.setattr(frozen_baseline, "frozen_lifecycle_reasons", lifecycle)

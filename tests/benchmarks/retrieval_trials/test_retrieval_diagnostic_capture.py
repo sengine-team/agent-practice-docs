@@ -11,21 +11,21 @@ import pytest
 from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.semantic.embedding import embed
-from scripts.benchmarks import (
+from scripts.benchmarks import retrieval_diagnostic_capture
+from scripts.benchmarks.retrieval import (
     capture_outputs,
+    dataset,
     frozen_baseline,
     frozen_index,
     index_coverage,
-    retrieval_dataset,
-    retrieval_diagnostic_capture,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-def _query() -> retrieval_dataset.EvalQuery:
-    return retrieval_dataset.EvalQuery(
+def _query() -> dataset.EvalQuery:
+    return dataset.EvalQuery(
         identifier="q1",
         query="shared embedding daemon",
         relevance={"docs/a.md": 3},
@@ -84,7 +84,7 @@ def _install_capture_fixtures(
 ) -> None:
     def load_queries(
         *, repo: Path, queries_path: Path, baseline_report: Path
-    ) -> tuple[list[retrieval_dataset.EvalQuery], frozen_baseline.CaptureInputs, list[str]]:
+    ) -> tuple[list[dataset.EvalQuery], frozen_baseline.CaptureInputs, list[str]]:
         del repo, queries_path, baseline_report
         return [_query()], _inputs(), ["docs/a.md", "docs/b.md"]
 

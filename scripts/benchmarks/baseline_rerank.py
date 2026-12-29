@@ -14,29 +14,30 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-from scripts.benchmarks import frozen_baseline, frozen_index, retrieval_dataset, trial_endpoints
-from scripts.benchmarks.baseline_fields import BaselineRerankError
-from scripts.benchmarks.baseline_files import add_baseline_arguments, baseline_files
-from scripts.benchmarks.baseline_replay import (
+from scripts.benchmarks.models import trial_endpoints
+from scripts.benchmarks.models.runtime_observation import RuntimeObservation
+from scripts.benchmarks.rerank.baseline_fields import BaselineRerankError
+from scripts.benchmarks.rerank.baseline_replay import (
     PUBLIC_LIMIT,
     RAW_CANDIDATE_LIMIT,
     Replay,
     covered_model,
     replay_baseline,
 )
-from scripts.benchmarks.receipts import (
+from scripts.benchmarks.retrieval import dataset, frozen_baseline, frozen_index
+from scripts.benchmarks.retrieval.baseline_files import add_baseline_arguments, baseline_files
+from scripts.benchmarks.retrieval.metrics import calculate_metrics, mean_metrics
+from scripts.benchmarks.retrieval.receipts import (
     file_sha256,
     validate_fresh_output,
     write_fresh_json,
 )
-from scripts.benchmarks.retrieval_metrics import calculate_metrics, mean_metrics
-from scripts.benchmarks.runtime_observation import RuntimeObservation
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from scripts.benchmarks.baseline_files import BaselineFiles
-    from scripts.benchmarks.retrieval_metrics import MetricsResult
+    from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
+    from scripts.benchmarks.retrieval.metrics import MetricsResult
 
 
 _REPORT_SCHEMA_VERSION = 1
@@ -70,13 +71,13 @@ class BaselineRerankResult(TypedDict):
 
 
 def _top_metrics(
-    ranked: Sequence[frozen_baseline.RankedPath], query: retrieval_dataset.EvalQuery
+    ranked: Sequence[frozen_baseline.RankedPath], query: dataset.EvalQuery
 ) -> MetricsResult:
     return calculate_metrics([item.path for item in ranked[:PUBLIC_LIMIT]], query.relevance)
 
 
 def _rerank_query(
-    query: retrieval_dataset.EvalQuery,
+    query: dataset.EvalQuery,
     replay: Replay,
     *,
     documents: Mapping[str, str],
@@ -242,7 +243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         output_path, output = _report(args)
     except (
         OSError,
-        retrieval_dataset.DatasetValidationError,
+        dataset.DatasetValidationError,
         frozen_baseline.TrialError,
         BaselineRerankError,
         ValueError,

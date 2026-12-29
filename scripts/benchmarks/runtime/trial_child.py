@@ -8,7 +8,7 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING, Protocol
 
-from scripts.benchmarks.llama_responses import DaemonRuntimeTrialError
+from scripts.benchmarks.runtime.llama_responses import DaemonRuntimeTrialError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence

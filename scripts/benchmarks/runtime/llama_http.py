@@ -8,14 +8,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from agent_practice_docs.semantic import daemon_framing
-from scripts.benchmarks.llama_responses import (
+from scripts.benchmarks.runtime.llama_responses import (
     DaemonRuntimeTrialError,
     is_json_object,
     is_object_list,
 )
 
 if TYPE_CHECKING:
-    from scripts.benchmarks.llama_responses import JsonObject
+    from scripts.benchmarks.runtime.llama_responses import JsonObject
 
 
 _MAX_HTTP_RESPONSE_BYTES = 16 * 1024 * 1024

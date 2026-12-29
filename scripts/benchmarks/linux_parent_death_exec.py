@@ -8,7 +8,7 @@ import signal
 import sys
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.trial_child import parse_child_command
+from scripts.benchmarks.runtime.trial_child import parse_child_command
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

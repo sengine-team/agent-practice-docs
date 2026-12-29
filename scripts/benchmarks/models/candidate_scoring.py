@@ -6,12 +6,13 @@ from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.index.store.vectors import normalized_weighted_fusion
-from scripts.benchmarks import frozen_index
-from scripts.benchmarks.candidate_vectors import (
+from scripts.benchmarks.models.candidate_vectors import (
     validate_candidate_vectors,
     vector_document_scores,
 )
-from scripts.benchmarks.frozen_baseline import (
+from scripts.benchmarks.models.trial_endpoints import rerank_raw_candidates
+from scripts.benchmarks.retrieval import frozen_index
+from scripts.benchmarks.retrieval.frozen_baseline import (
     BACKEND_OVERSAMPLE,
     PUBLIC_LIMIT,
     ProvenanceError,
@@ -20,22 +21,21 @@ from scripts.benchmarks.frozen_baseline import (
     apply_lifecycle_order,
     ranked_payload,
 )
-from scripts.benchmarks.receipts import fingerprint
-from scripts.benchmarks.retrieval_metrics import calculate_metrics, mean_metrics
-from scripts.benchmarks.trial_endpoints import rerank_raw_candidates
+from scripts.benchmarks.retrieval.metrics import calculate_metrics, mean_metrics
+from scripts.benchmarks.retrieval.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
-    from scripts.benchmarks.frozen_baseline import TrialInputs
-    from scripts.benchmarks.retrieval_dataset import EvalQuery
-    from scripts.benchmarks.retrieval_metrics import MetricsResult
-    from scripts.benchmarks.trial_endpoints import (
+    from scripts.benchmarks.models.trial_endpoints import (
         ModelIdentity,
         OpenAiRerankClient,
         TimedVectors,
     )
+    from scripts.benchmarks.retrieval.dataset import EvalQuery
+    from scripts.benchmarks.retrieval.frozen_baseline import TrialInputs
+    from scripts.benchmarks.retrieval.metrics import MetricsResult
 
 
 class CandidateQueryResult(TypedDict):

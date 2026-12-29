@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from scripts.benchmarks.frozen_baseline import HttpProtocolError, as_list, as_object, finite_float
+from scripts.benchmarks.retrieval.frozen_baseline import (
+    HttpProtocolError,
+    as_list,
+    as_object,
+    finite_float,
+)
 
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1"})
 

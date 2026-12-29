@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts import build_plugin, plugin_spec
+from scripts import build_plugin
+from scripts.plugin_build import plugin_spec
 from tests.conftest import json_list, json_object, json_string, load_json_object
 from tests.project.install_support import (
     CLAUDE_PLUGIN_LIST_TEMPLATE,

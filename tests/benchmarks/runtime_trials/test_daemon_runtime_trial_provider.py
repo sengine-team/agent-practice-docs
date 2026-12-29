@@ -14,12 +14,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.benchmarks import (
-    daemon_runtime_trial,
-    llama_http,
-    llama_responses,
-    trial_child,
-)
+from scripts.benchmarks import daemon_runtime_trial
+from scripts.benchmarks.runtime import llama_http, llama_responses, trial_child
 from tests.benchmarks.runtime_trials.daemon_runtime_trial_support import (
     FakeChild,
     FakeTransport,
@@ -171,7 +167,7 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
         "from pathlib import Path\n"
         "import sys\n"
         "import time\n"
-        "from scripts.benchmarks.trial_child import launch_owned_child\n"
+        "from scripts.benchmarks.runtime.trial_child import launch_owned_child\n"
         f"child = launch_owned_child([sys.executable, '-c', {child_code!r}, sys.argv[1]])\n"
         "Path(sys.argv[2]).write_text(str(child.pid), encoding='utf-8')\n"
         "time.sleep(30)\n"

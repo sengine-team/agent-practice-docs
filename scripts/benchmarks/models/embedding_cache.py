@@ -5,17 +5,17 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.endpoint_responses import parse_embedding_response
-from scripts.benchmarks.frozen_baseline import ProvenanceError
-from scripts.benchmarks.receipts import atomic_write_json, fingerprint, read_json_object
-from scripts.benchmarks.trial_endpoints import TimedVectors
+from scripts.benchmarks.models.endpoint_responses import parse_embedding_response
+from scripts.benchmarks.models.trial_endpoints import TimedVectors
+from scripts.benchmarks.retrieval.frozen_baseline import ProvenanceError
+from scripts.benchmarks.retrieval.receipts import atomic_write_json, fingerprint, read_json_object
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from pathlib import Path
 
-    from scripts.benchmarks.frozen_baseline import TrialInputs
-    from scripts.benchmarks.trial_endpoints import ModelIdentity, OpenAiEmbeddingClient
+    from scripts.benchmarks.models.trial_endpoints import ModelIdentity, OpenAiEmbeddingClient
+    from scripts.benchmarks.retrieval.frozen_baseline import TrialInputs
 
 
 _CACHE_SCHEMA_VERSION = 1

@@ -10,7 +10,7 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.trial_child import parse_child_command, stop_owned_child
+from scripts.benchmarks.runtime.trial_child import parse_child_command, stop_owned_child
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

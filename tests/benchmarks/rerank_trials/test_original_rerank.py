@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
-    from scripts.benchmarks.baseline_files import BaselineFiles
+    from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
 
 
 class _Encoding:

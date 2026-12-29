@@ -13,15 +13,23 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks import frozen_index, frozen_replay, retrieval_dataset
-from scripts.benchmarks.baseline_files import add_baseline_arguments, baseline_files
-from scripts.benchmarks.candidate_scoring import (
+from scripts.benchmarks.models.candidate_scoring import (
     CandidateEncodings,
     TrialControl,
     run_candidate_trial,
 )
-from scripts.benchmarks.embedding_cache import EmbeddingCache
-from scripts.benchmarks.frozen_baseline import (
+from scripts.benchmarks.models.embedding_cache import EmbeddingCache
+from scripts.benchmarks.models.runtime_observation import RuntimeObservation
+from scripts.benchmarks.models.trial_endpoints import (
+    LoopbackJsonTransport,
+    ModelIdentity,
+    OpenAiEmbeddingClient,
+    OpenAiRerankClient,
+)
+from scripts.benchmarks.retrieval import dataset, frozen_index, frozen_replay
+from scripts.benchmarks.retrieval.baseline_files import add_baseline_arguments, baseline_files
+from scripts.benchmarks.retrieval.dataset import load_queries
+from scripts.benchmarks.retrieval.frozen_baseline import (
     RAW_CANDIDATE_LIMIT,
     ProvenanceError,
     TrialError,
@@ -31,21 +39,13 @@ from scripts.benchmarks.frozen_baseline import (
     load_baseline_query_vectors,
     load_json_object,
 )
-from scripts.benchmarks.receipts import atomic_write_json, file_sha256, fingerprint
-from scripts.benchmarks.retrieval_dataset import load_queries
-from scripts.benchmarks.runtime_observation import RuntimeObservation
-from scripts.benchmarks.trial_endpoints import (
-    LoopbackJsonTransport,
-    ModelIdentity,
-    OpenAiEmbeddingClient,
-    OpenAiRerankClient,
-)
+from scripts.benchmarks.retrieval.receipts import atomic_write_json, file_sha256, fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from scripts.benchmarks.baseline_files import BaselineFiles
-    from scripts.benchmarks.frozen_baseline import TrialInputs
+    from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
+    from scripts.benchmarks.retrieval.frozen_baseline import TrialInputs
 
 
 _REPORT_SCHEMA_VERSION = 1
@@ -305,7 +305,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     candidate = _candidate(args)
     try:
         report = _report(args, candidate)
-    except (OSError, retrieval_dataset.DatasetValidationError, TrialError, ValueError) as exc:
+    except (OSError, dataset.DatasetValidationError, TrialError, ValueError) as exc:
         _argument_parser().error(str(exc))
     atomic_write_json(args.output, report)
     return 0

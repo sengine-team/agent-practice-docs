@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from agent_practice_docs.core.type_defs import is_json_value
-from scripts.benchmarks.original_errors import OriginalRerankError
-from scripts.benchmarks.original_tokens import TokenizerBackend
+from scripts.benchmarks.rerank.original_errors import OriginalRerankError
+from scripts.benchmarks.rerank.original_tokens import TokenizerBackend
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

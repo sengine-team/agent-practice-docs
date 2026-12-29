@@ -6,9 +6,9 @@ import json
 import shutil
 from typing import TYPE_CHECKING, cast
 
-from scripts.plugin_mcp import agy_mcp_config
-from scripts.plugin_runtime import PLUGIN_NAME
-from scripts.plugin_spec import ROOT
+from scripts.plugin_build.plugin_mcp import agy_mcp_config
+from scripts.plugin_build.plugin_runtime import PLUGIN_NAME
+from scripts.plugin_build.plugin_spec import ROOT
 
 if TYPE_CHECKING:
     from pathlib import Path

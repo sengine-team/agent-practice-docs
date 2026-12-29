@@ -17,26 +17,26 @@ from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.index.store.vectors import is_sqlite_connection
 from agent_practice_docs.retrieval.search import SearchOptions, search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
-from scripts.benchmarks.retrieval_dataset import (
+from scripts.benchmarks.retrieval.dataset import (
     DatasetValidationError,
     build_dataset_manifest,
     ensure_dataset_unchanged,
     load_queries,
     read_dataset_bytes,
 )
-from scripts.benchmarks.retrieval_manifest import (
+from scripts.benchmarks.retrieval.manifest import (
     build_configuration_manifest,
     build_corpus_manifest,
     ensure_configuration_unchanged,
     ensure_corpus_unchanged,
 )
-from scripts.benchmarks.retrieval_metrics import (
+from scripts.benchmarks.retrieval.metrics import (
     RETRIEVAL_LIMIT,
     calculate_metrics,
     deduplicated_paths,
     mean_metrics,
 )
-from scripts.benchmarks.retrieval_paths import (
+from scripts.benchmarks.retrieval.paths import (
     create_output_parent,
     discover_document_paths,
     prepare_mode_directory,
@@ -48,9 +48,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.index.store.backend import RetrievalReport
-    from scripts.benchmarks.retrieval_dataset import DatasetManifest, EvalQuery
-    from scripts.benchmarks.retrieval_manifest import ConfigurationManifest, CorpusManifest
-    from scripts.benchmarks.retrieval_metrics import MetricsResult
+    from scripts.benchmarks.retrieval.dataset import DatasetManifest, EvalQuery
+    from scripts.benchmarks.retrieval.manifest import ConfigurationManifest, CorpusManifest
+    from scripts.benchmarks.retrieval.metrics import MetricsResult
 
 
 class HybridConfigurationError(RuntimeError):

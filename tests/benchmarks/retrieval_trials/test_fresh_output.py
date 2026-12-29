@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.benchmarks.receipts import validate_fresh_output
+from scripts.benchmarks.retrieval.receipts import validate_fresh_output
 
 if TYPE_CHECKING:
     from pathlib import Path

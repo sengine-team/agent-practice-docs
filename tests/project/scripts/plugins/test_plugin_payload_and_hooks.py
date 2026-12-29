@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from scripts import build_plugin, plugin_spec
+from scripts import build_plugin
+from scripts.plugin_build import plugin_spec
 from tests.conftest import load_json_object
 
 ROOT = Path(__file__).resolve().parents[4]

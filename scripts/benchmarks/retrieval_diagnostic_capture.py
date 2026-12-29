@@ -20,17 +20,21 @@ from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_ob
 from agent_practice_docs.index.store.vectors import normalized_weighted_fusion
 from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 from agent_practice_docs.semantic.embedding import embed
-from scripts.benchmarks import baseline_binding, frozen_baseline, frozen_index, retrieval_dataset
-from scripts.benchmarks.capture_outputs import publish_receipts, validate_capture_output
-from scripts.benchmarks.index_coverage import CaptureError, index_model_identity, vector_coverage
-from scripts.benchmarks.receipts import file_sha256, fingerprint, read_json_object
-from scripts.benchmarks.retrieval_metrics import calculate_metrics, mean_metrics
+from scripts.benchmarks.retrieval import baseline_binding, dataset, frozen_baseline, frozen_index
+from scripts.benchmarks.retrieval.capture_outputs import publish_receipts, validate_capture_output
+from scripts.benchmarks.retrieval.index_coverage import (
+    CaptureError,
+    index_model_identity,
+    vector_coverage,
+)
+from scripts.benchmarks.retrieval.metrics import calculate_metrics, mean_metrics
+from scripts.benchmarks.retrieval.receipts import file_sha256, fingerprint, read_json_object
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
-    from scripts.benchmarks.index_coverage import VectorCoverageReceipt
-    from scripts.benchmarks.retrieval_metrics import MetricsResult
+    from scripts.benchmarks.retrieval.index_coverage import VectorCoverageReceipt
+    from scripts.benchmarks.retrieval.metrics import MetricsResult
 
 
 _CANDIDATE_LIMIT = 30
@@ -118,14 +122,14 @@ def _require_ready_shared_daemon() -> dict[str, object]:
 
 def _load_queries_for_report(
     *, repo: Path, queries_path: Path, baseline_report: Path
-) -> tuple[list[retrieval_dataset.EvalQuery], baseline_binding.TrialInputs, list[str]]:
+) -> tuple[list[dataset.EvalQuery], baseline_binding.TrialInputs, list[str]]:
     bound = baseline_binding.verify_baseline_inputs(
         repo=repo, queries_path=queries_path, baseline_report_path=baseline_report
     )
     report = _baseline_report(baseline_report)
     corpus = _required_object(report.get("corpus"), context="baseline report.corpus")
     paths = _required_string_list(corpus.get("paths"), context="baseline report.corpus.paths")
-    queries = retrieval_dataset.load_queries(
+    queries = dataset.load_queries(
         queries_path, corpus_paths=set(paths), dataset_bytes=queries_path.read_bytes()
     )
     return queries, bound, paths
@@ -325,7 +329,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (
         OSError,
         frozen_baseline.ProvenanceError,
-        retrieval_dataset.DatasetValidationError,
+        dataset.DatasetValidationError,
         CaptureError,
         ValueError,
     ) as exc:

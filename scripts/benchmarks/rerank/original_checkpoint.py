@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.original_errors import OriginalRerankError
-from scripts.benchmarks.receipts import file_sha256, read_json_object
+from scripts.benchmarks.rerank.original_errors import OriginalRerankError
+from scripts.benchmarks.retrieval.receipts import file_sha256, read_json_object
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -11,12 +11,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypeIs
 
 from agent_practice_docs.semantic.embedding import server as embed_daemon
-from scripts.benchmarks import daemon_runtime_trial, trial_configuration
+from scripts.benchmarks.runtime import trial_configuration
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.semantic.provider import ModelIdentity
+    from scripts.benchmarks import daemon_runtime_trial
 
 
 def is_json_object(value: object) -> TypeIs[dict[str, object]]:

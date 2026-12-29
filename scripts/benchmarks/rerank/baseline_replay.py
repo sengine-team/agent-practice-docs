@@ -5,22 +5,22 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks import frozen_baseline, frozen_index, frozen_replay, retrieval_dataset
-from scripts.benchmarks.baseline_fields import (
+from scripts.benchmarks.rerank.baseline_fields import (
     BaselineRerankError,
     finite_score,
     required_list,
     required_object,
     required_paths,
 )
-from scripts.benchmarks.receipts import file_sha256, fingerprint, read_json_object
+from scripts.benchmarks.retrieval import dataset, frozen_baseline, frozen_index, frozen_replay
+from scripts.benchmarks.retrieval.receipts import file_sha256, fingerprint, read_json_object
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
 
     from agent_practice_docs.core.type_defs import JsonObject, JsonValue
-    from scripts.benchmarks.baseline_files import BaselineFiles
+    from scripts.benchmarks.retrieval.baseline_files import BaselineFiles
 
 
 PUBLIC_LIMIT = 10
@@ -91,13 +91,11 @@ def _validate_vector_identity(*, diagnostic: JsonObject, vectors_receipt: JsonOb
 
 def _load_queries(
     *, report: JsonObject, queries_path: Path
-) -> tuple[list[retrieval_dataset.EvalQuery], dict[str, list[str]]]:
+) -> tuple[list[dataset.EvalQuery], dict[str, list[str]]]:
     corpus = required_object(report.get("corpus"), context="baseline report.corpus")
     paths = required_paths(corpus.get("paths"), context="baseline report.corpus.paths")
     data = queries_path.read_bytes()
-    queries = retrieval_dataset.load_queries(
-        queries_path, corpus_paths=set(paths), dataset_bytes=data
-    )
+    queries = dataset.load_queries(queries_path, corpus_paths=set(paths), dataset_bytes=data)
     modes = required_object(report.get("modes"), context="baseline report.modes")
     hybrid = required_object(modes.get("hybrid"), context="baseline report.modes.hybrid")
     expected: dict[str, list[str]] = {}
@@ -145,7 +143,7 @@ def _raw_pool(
 def _fixed_raw_pools(
     *,
     diagnostic: JsonObject,
-    queries: Sequence[retrieval_dataset.EvalQuery],
+    queries: Sequence[dataset.EvalQuery],
     lifecycle_reasons: Mapping[str, str | None],
 ) -> dict[str, tuple[frozen_baseline.RankedPath, ...]]:
     controls = required_object(diagnostic.get("per_query_controls"), context="diagnostic controls")
@@ -174,7 +172,7 @@ class Replay:
 
     inputs: frozen_baseline.CaptureInputs
     diagnostic: JsonObject
-    queries: list[retrieval_dataset.EvalQuery]
+    queries: list[dataset.EvalQuery]
     public_paths: dict[str, list[str]]
     lifecycle_reasons: dict[str, str | None]
     pools: dict[str, tuple[frozen_baseline.RankedPath, ...]]

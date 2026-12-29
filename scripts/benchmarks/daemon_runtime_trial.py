@@ -17,22 +17,22 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.semantic.embedding import server as daemon
-from scripts.benchmarks.llama_http import LoopbackLlamaTransport
-from scripts.benchmarks.llama_responses import (
+from scripts.benchmarks.runtime.llama_http import LoopbackLlamaTransport
+from scripts.benchmarks.runtime.llama_responses import (
     DaemonRuntimeTrialError,
     embedding_response,
     rerank_response,
 )
-from scripts.benchmarks.trial_child import launch_owned_child, stop_owned_child
-from scripts.benchmarks.trial_configuration import CandidateModel, TrialConfiguration
+from scripts.benchmarks.runtime.trial_child import launch_owned_child, stop_owned_child
+from scripts.benchmarks.runtime.trial_configuration import CandidateModel, TrialConfiguration
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.semantic.provider import ModelIdentity
-    from scripts.benchmarks.llama_http import LlamaHttpTransport
-    from scripts.benchmarks.llama_responses import JsonObject
-    from scripts.benchmarks.trial_child import ChildLauncher, OwnedChild
+    from scripts.benchmarks.runtime.llama_http import LlamaHttpTransport
+    from scripts.benchmarks.runtime.llama_responses import JsonObject
+    from scripts.benchmarks.runtime.trial_child import ChildLauncher, OwnedChild
 
 
 _HEALTH_TIMEOUT_SEC = 5.0

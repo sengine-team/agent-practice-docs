@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from scripts.plugin_runtime import (
+from scripts.plugin_build.plugin_runtime import (
     LOCAL_BIN_DIR_ENV,
     PLUGIN_NAME,
     RUNTIME_MARKER,
@@ -18,7 +18,7 @@ from scripts.plugin_runtime import (
     outside_checkout,
     resolve_tool_bin_dir,
 )
-from scripts.plugin_spec import ROOT
+from scripts.plugin_build.plugin_spec import ROOT
 
 
 def _cli_link() -> Path:

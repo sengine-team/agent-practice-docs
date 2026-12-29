@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.frozen_baseline import TrialError
+from scripts.benchmarks.retrieval.frozen_baseline import TrialError
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

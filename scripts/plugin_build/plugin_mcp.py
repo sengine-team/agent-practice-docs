@@ -8,7 +8,7 @@ import shlex
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, cast
 
-from scripts.plugin_runtime import (
+from scripts.plugin_build.plugin_runtime import (
     PLUGIN_NAME,
     UVX_PYTHON,
     local_entry_point,
@@ -18,7 +18,7 @@ from scripts.plugin_runtime import (
 
 if TYPE_CHECKING:
     from agent_practice_docs.core.type_defs import JsonObject
-    from scripts.plugin_spec import PluginBuildSpec
+    from scripts.plugin_build.plugin_spec import PluginBuildSpec
 
 PACKAGE_NAME = "agent-practice-docs"
 DISTRIBUTIONS = (PACKAGE_NAME,)

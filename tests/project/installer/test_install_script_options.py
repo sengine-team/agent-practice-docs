@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import plugin_runtime
+from scripts.plugin_build import plugin_runtime
 from tests.conftest import json_object, json_string
 from tests.project.install_support import PROJECT_VERSION, ROOT, minimal_shell_path
 

@@ -6,13 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks import baseline_binding
-from scripts.benchmarks.receipts import file_sha256
+from scripts.benchmarks.retrieval import baseline_binding
+from scripts.benchmarks.retrieval.receipts import file_sha256
 
 if TYPE_CHECKING:
     import argparse
 
-    from scripts.benchmarks import frozen_baseline
+    from scripts.benchmarks.retrieval import frozen_baseline
 
 
 @dataclass(frozen=True)

@@ -8,8 +8,8 @@ import time
 import tomllib
 from datetime import UTC, datetime
 
-from scripts.plugin_mcp import validate_repo_ref_shape
-from scripts.plugin_spec import ROOT
+from scripts.plugin_build.plugin_mcp import validate_repo_ref_shape
+from scripts.plugin_build.plugin_spec import ROOT
 
 RELEASE_PIN_PATH = ROOT / "release-pin.txt"
 

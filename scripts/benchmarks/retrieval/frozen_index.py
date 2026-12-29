@@ -14,7 +14,7 @@ from agent_practice_docs.index.store.vectors import (
     load_sqlite_vec,
     pack_vector,
 )
-from scripts.benchmarks.frozen_baseline import (
+from scripts.benchmarks.retrieval.frozen_baseline import (
     BACKEND_OVERSAMPLE,
     ProvenanceError,
 )

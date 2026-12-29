@@ -8,16 +8,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.benchmarks import (
-    candidate_scoring,
-    embedding_cache,
-    frozen_baseline,
-    frozen_index,
-    model_trials,
-    retrieval_dataset,
-    trial_endpoints,
-)
-from scripts.benchmarks.receipts import fingerprint
+from scripts.benchmarks import model_trials
+from scripts.benchmarks.models import candidate_scoring, embedding_cache, trial_endpoints
+from scripts.benchmarks.retrieval import dataset, frozen_baseline, frozen_index
+from scripts.benchmarks.retrieval.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -228,7 +222,7 @@ def test_loopback_requirement_rejects_remote_candidate_endpoint() -> None:
 def test_candidate_trial_records_fixed_pre_and_post_rerank_paths(tmp_path: Path) -> None:
     index = tmp_path / "index.sqlite"
     _write_index(index)
-    query = retrieval_dataset.EvalQuery(
+    query = dataset.EvalQuery(
         identifier="query",
         query="embedding retrieval",
         relevance={"docs/guide.md": 3},

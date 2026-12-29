@@ -6,8 +6,8 @@ import math
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.index.store.vectors import normalized_weighted_fusion
-from scripts.benchmarks import frozen_index
-from scripts.benchmarks.frozen_baseline import (
+from scripts.benchmarks.retrieval import frozen_index
+from scripts.benchmarks.retrieval.frozen_baseline import (
     PUBLIC_LIMIT,
     RAW_CANDIDATE_LIMIT,
     ProvenanceError,
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.core.type_defs import JsonObject, JsonValue
-    from scripts.benchmarks.retrieval_dataset import EvalQuery
+    from scripts.benchmarks.retrieval.dataset import EvalQuery
 
 
 def _saved_controls(diagnostic: Mapping[str, JsonValue]) -> dict[str, JsonObject]:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from scripts.benchmarks.receipts import prepare_receipt_parent, stage_json
+from scripts.benchmarks.retrieval.receipts import prepare_receipt_parent, stage_json
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

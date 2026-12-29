@@ -6,9 +6,9 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.plugin_mcp import DEFAULT_CLIENT_DEVICE
+from scripts.plugin_build.plugin_mcp import DEFAULT_CLIENT_DEVICE
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 # Client wheels use an ordinary per-user cache by default. A shared deployment can
 # select another location with --wheel-dir or AGENT_PRACTICE_DOCS_WHEEL_DIR.
 DEFAULT_WHEEL_DIR = str(

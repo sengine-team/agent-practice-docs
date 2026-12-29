@@ -11,7 +11,7 @@ if not __package__:  # run by path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agent_practice_docs.core.type_defs import is_json_object, parse_json_object
-from scripts.manifest_checks import expect, json_list, json_object, validate_mcp_server
+from scripts.plugin_build.manifest_checks import expect, json_list, json_object, validate_mcp_server
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

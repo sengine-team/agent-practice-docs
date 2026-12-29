@@ -16,7 +16,7 @@ from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.index.store.vectors import is_sqlite_connection, normalized_weighted_fusion
-from scripts.benchmarks.receipts import read_json_object
+from scripts.benchmarks.retrieval.receipts import read_json_object
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

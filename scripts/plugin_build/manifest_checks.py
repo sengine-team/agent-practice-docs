@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MCP_TIMEOUT_SEC = 600
 
 
