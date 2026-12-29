@@ -124,6 +124,10 @@ def _serve_loop(
             except OSError as exc:
                 logger.debug("embed daemon: dropped a connection: %s", exc)
                 continue
+            except Exception:
+                # No request may stop the server.
+                logger.exception("embed daemon: a connection failed")
+                continue
         if outcome == "shutdown":
             return 0
         if outcome == "served":
@@ -143,7 +147,9 @@ def main() -> int:
     if args.command != "serve":
         return 2
     if args.listen is not None:
-        token = _token_from_arguments(args) or _token_from_environment()
+        token = _token_from_arguments(args)
+        if token is None:
+            token = _token_from_environment()
         if not token:
             parser.error(
                 "--listen requires --token-file, --nonce, or AGENT_PRACTICE_DOCS_EMBED_TOKEN[_FILE]"

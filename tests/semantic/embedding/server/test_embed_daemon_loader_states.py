@@ -199,8 +199,9 @@ def test_model_idle_sec_defaults_to_fifteen_minutes(
     """Unset MODEL_IDLE_SEC frees VRAM after 15 min idle; an invalid value falls back to it."""
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     assert make_host().model_idle_sec == 900.0
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "not-a-number")
-    assert make_host().model_idle_sec == 900.0
+    for unparseable in ("not-a-number", "off"):
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", unparseable)
+        assert make_host().model_idle_sec == 900.0
 
 
 def test_model_idle_sec_zero_never_unloads(
@@ -354,14 +355,6 @@ def test_status_poll_across_idle_window_does_not_defeat_unload(
     state, _error = host.wait_for_loader(5.0)
     assert state == "ready"
     assert len(calls["load"]) == 2
-
-
-def test_model_idle_sec_ignores_unparseable_value(
-    monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
-) -> None:
-    """The settings layer skips an unparseable MODEL_IDLE_SEC, so the default applies."""
-    monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "off")
-    assert make_host().model_idle_sec == 900.0
 
 
 def test_protocol_version_bumped_for_busy_reply_wire_change() -> None:

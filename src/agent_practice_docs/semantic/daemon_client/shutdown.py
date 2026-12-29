@@ -115,7 +115,7 @@ def _finish_stop(
     )
     pid_exited = not socket_removed or recorded_process.wait_for_exit(pid, timeout_sec)
     cleanup_error = (
-        recorded_process.clean_up_exited_daemon(target) if socket_removed and pid_exited else None
+        recorded_process.clean_up_metadata(target) if socket_removed and pid_exited else None
     )
     stopped = socket_removed and pid_exited and cleanup_error is None
     response: JsonObject = {

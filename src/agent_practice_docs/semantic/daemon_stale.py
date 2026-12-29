@@ -108,7 +108,8 @@ def pid_is_alive(pid: int) -> bool:
 
 def proc_available() -> bool:
     """Whether ``/proc/<pid>/cmdline`` can be read on this system (Linux procfs)."""
-    return process_command(os.getpid()) is not None
+    own_cmdline = PROC_ROOT / "self" / "cmdline"
+    return own_cmdline.exists()
 
 
 def process_command(pid: int) -> list[str] | None:

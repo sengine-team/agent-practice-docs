@@ -87,7 +87,8 @@ def serve_remote(conn: socket.socket, host: ModelHost, expected_nonce: str | Non
         daemon_connect.verify_token(token, expected_nonce)
     except TimeoutError:
         return "ignored"
-    except (OSError, ValueError, TypeError, _HttpError) as exc:
+    except (OSError, ValueError, TypeError, RecursionError, _HttpError) as exc:
+        # Deeply nested JSON raises RecursionError.
         _refuse_remote(conn, exc, is_http=is_http)
         return "ignored"
     try:

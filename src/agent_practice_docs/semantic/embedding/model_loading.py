@@ -140,8 +140,9 @@ class _ModelSource:
             return self.pinned_revision
         try:
             return model_cache.revision_from_cache(model.tokenizer.name_or_path)
-        except OSError as exc:
-            logger.debug("embed: could not read the model cache for its revision: %s", exc)
+        except Exception:
+            # The revision only labels the vectors, so failing to find it must not fail the load.
+            logger.debug("embed: could not find the model's revision", exc_info=True)
             return "latest"
 
 

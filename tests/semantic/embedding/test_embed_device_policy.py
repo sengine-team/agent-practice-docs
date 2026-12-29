@@ -5,7 +5,7 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import pytest
 
-from agent_practice_docs.semantic.embedding import model_loading
+from agent_practice_docs.semantic.embedding import model_cache, model_loading
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
 
@@ -55,6 +55,20 @@ def test_construct_model_uses_device_appropriate_precision(device: str, dtype: s
 
     assert model.device == device
     assert received["model_kwargs"] == {"torch_dtype": dtype}
+
+
+def test_revision_lookup_failure_does_not_fail_the_load(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_home(_name_or_path: str) -> str:
+        raise RuntimeError("could not determine home directory")
+
+    monkeypatch.setattr(model_cache, "revision_from_cache", no_home)
+
+    def factory(_model_id: str, **_kwargs: object) -> object:
+        return _FakeModel("cpu")
+
+    source = model_loading._ModelSource(factory, "model", None, None)
+
+    assert source.revision_of(source.construct("cpu")) == "latest"
 
 
 def _setup_inproc_load(

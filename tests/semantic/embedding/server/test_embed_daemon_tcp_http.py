@@ -138,31 +138,38 @@ def test_tcp_and_http_serve_embeddings_and_reject_bad_auth_and_shutdown(
         thread.join(timeout=3.0)
 
 
+def _exchange(port: int, request: bytes) -> bytes:
+    with socket.create_connection(("127.0.0.1", port), timeout=5.0) as conn:
+        conn.sendall(request)
+        return conn.recv(4096)
+
+
 def test_http_get_status_requires_bearer_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
     port, thread = _start_tcp_server(token="server-secret", idle_ttl_sec=0.35)
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as conn:
-            conn.sendall(
-                b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\n"
-                b"Authorization: Bearer server-secret\r\nConnection: close\r\n\r\n"
-            )
-            raw = conn.recv(4096)
+        raw = _exchange(
+            port,
+            b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+            b"Authorization: Bearer server-secret\r\nConnection: close\r\n\r\n",
+        )
         assert b"HTTP/1.1 200 OK" in raw
         body = json.loads(raw.split(b"\r\n\r\n", 1)[1].decode("utf-8"))
         assert body["ok"] is True
 
-        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as conn:
-            conn.sendall(b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-            raw_denied = conn.recv(4096)
-        assert b"403 Forbidden" in raw_denied
+        without_token = b"GET /status HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        assert b"403 Forbidden" in _exchange(port, without_token)
 
-        with socket.create_connection(("127.0.0.1", port), timeout=2.0) as conn:
-            conn.sendall(b"PUT / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
-            raw_method = conn.recv(4096)
-        assert b"405 Method Not Allowed" in raw_method
+        put = b"PUT / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+        assert b"405 Method Not Allowed" in _exchange(port, put)
     finally:
         thread.join(timeout=3.0)
+
+
+def test_deeply_nested_request_does_not_stop_the_server() -> None:
+    port, thread = _start_tcp_server()
+    assert b'"ok": false' in _exchange(port, b"[" * 200_000 + b"\n")
+    assert thread.is_alive(), "the request stopped the server"
 
 
 def test_serve_tcp_requires_token_and_cli_reads_token_file(
@@ -189,9 +196,11 @@ def test_serve_tcp_requires_token_and_cli_reads_token_file(
     assert daemon.main() == 0
     assert captured == [("192.0.2.10", 8742, "file-secret-token", float("inf"))]
 
-    monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_TOKEN", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_TOKEN_FILE", raising=False)
-    monkeypatch.setattr("sys.argv", ["daemon", "serve", "--listen", "127.0.0.1:8742"])
-    with pytest.raises(SystemExit) as raised:
-        daemon.main()
-    assert raised.value.code == 2
+    listen = ["daemon", "serve", "--listen", "127.0.0.1:8742"]
+    for argv, environment_token in ((listen, ""), ([*listen, "--nonce", ""], "unused")):
+        monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_TOKEN", environment_token)
+        monkeypatch.setattr("sys.argv", argv)
+        with pytest.raises(SystemExit) as raised:
+            daemon.main()
+        assert raised.value.code == 2

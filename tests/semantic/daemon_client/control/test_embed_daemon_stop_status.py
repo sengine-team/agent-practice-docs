@@ -17,6 +17,7 @@ from agent_practice_docs.semantic.daemon_client import (
     control,
     daemon_state,
     recorded_process,
+    shutdown,
     timeouts,
 )
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -60,6 +61,22 @@ def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> No
     assert not thread.is_alive()
     assert not path.exists()
     assert not daemon_names.metadata_file_path(path).exists()
+
+
+def test_stop_daemon_keeps_a_socket_that_appears_after_the_old_one_went(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "restarted.sock"
+
+    def restart_meanwhile(_pid: int | None, _timeout_sec: float) -> bool:
+        _bound_stale_socket(path)
+        return True
+
+    monkeypatch.setattr(recorded_process, "wait_for_exit", restart_meanwhile)
+
+    shutdown._finish_stop(path, None, 0.1, None, daemon_state.daemon_status)
+
+    assert path.exists()
 
 
 def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> None:

@@ -134,11 +134,20 @@ def _pid_is_zombie(pid: int) -> bool:
 
 
 def clean_up_exited_daemon(target: Path) -> str | None:
+    """Remove what an exited daemon left at *target*; return why it could not."""
+    if daemon_ownership.lstat(target) is None:
+        return clean_up_metadata(target)
+    return _error_of(daemon_stale.remove_stale_socket_or_raise, target)
+
+
+def clean_up_metadata(target: Path) -> str | None:
+    """Remove stale metadata only; a socket at *target* may belong to a newer daemon."""
+    return _error_of(remove_stale_metadata_or_raise, target)
+
+
+def _error_of(clean_up: Callable[[Path], None], target: Path) -> str | None:
     try:
-        if daemon_ownership.lstat(target) is None:
-            remove_stale_metadata_or_raise(target)
-        else:
-            daemon_stale.remove_stale_socket_or_raise(target)
+        clean_up(target)
     except (OSError, RuntimeError) as exc:
         return str(exc)
     return None
