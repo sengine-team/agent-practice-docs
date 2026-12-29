@@ -4,7 +4,7 @@ The writing-docs plugin installs on its own, without ``agent_practice_docs``. Wh
 package's writing engine is missing, the plugin runs a fallback scan that needs only the
 standard library and markdown-it-py. That scan is a copy of the portable package modules
 listed in ``COPIES``. This script writes the copy: it renames each import of a copied
-module to the plugin's flat module name, then sorts and formats the result with the
+module to its name in the plugin, then sorts and formats the result with the
 repo's ruff settings, as if the file were already in the plugin folder.
 
 ``python scripts/sync_writing_fallback.py`` rewrites the plugin files and deletes the copies
@@ -36,27 +36,27 @@ DESCRIPTION: Final = (
     "Write the writing-docs plugin's fallback scan modules from the package source."
 )
 
-# Each package module the fallback needs, and its flat module name in the plugin.
+# Each package module the fallback needs, and its module name in the plugin.
 COPIES: Final = {
     f"{PACKAGE}.core.type_defs": "prose_types",
-    f"{PACKAGE}.writing.scan.document": "prose_document",
-    f"{PACKAGE}.writing.scan.inline": "prose_inline",
-    f"{PACKAGE}.writing.scan.inline_links": "prose_inline_links",
-    f"{PACKAGE}.writing.scan.tables": "prose_tables",
-    f"{PACKAGE}.writing.scan.scope": "prose_scope",
-    f"{PACKAGE}.writing.scan.git_refs": "prose_git_refs",
-    f"{PACKAGE}.writing.scan.known_names": "prose_known",
-    f"{PACKAGE}.writing.scan.findings": "prose_findings",
-    f"{PACKAGE}.writing.scan.plan_ids": "prose_plan_ids",
-    f"{PACKAGE}.writing.scan.references": "prose_references",
-    f"{PACKAGE}.writing.scan.rules": "prose_rules",
-    f"{PACKAGE}.writing.scan.structure": "prose_structure",
-    f"{PACKAGE}.writing.scan.eligibility": "prose_eligibility",
-    f"{PACKAGE}.writing.scan.explicit_names": "prose_explicit_names",
-    f"{PACKAGE}.writing.scan.definitions": "prose_definitions",
-    f"{PACKAGE}.writing.scan.git_resolve": "prose_git_resolve",
-    f"{PACKAGE}.writing.scan.git_links": "prose_git",
-    f"{PACKAGE}.writing.scan.link_targets": "prose_link_targets",
+    f"{PACKAGE}.writing.scan.document": "prose_scan.document",
+    f"{PACKAGE}.writing.scan.inline": "prose_scan.inline",
+    f"{PACKAGE}.writing.scan.inline_links": "prose_scan.inline_links",
+    f"{PACKAGE}.writing.scan.tables": "prose_scan.tables",
+    f"{PACKAGE}.writing.scan.scope": "prose_scan.scope",
+    f"{PACKAGE}.writing.scan.git_refs": "prose_scan.git_refs",
+    f"{PACKAGE}.writing.scan.known_names": "prose_scan.known_names",
+    f"{PACKAGE}.writing.scan.findings": "prose_scan.findings",
+    f"{PACKAGE}.writing.scan.plan_ids": "prose_scan.plan_ids",
+    f"{PACKAGE}.writing.scan.references": "prose_scan.references",
+    f"{PACKAGE}.writing.scan.rules": "prose_scan.rules",
+    f"{PACKAGE}.writing.scan.structure": "prose_scan.structure",
+    f"{PACKAGE}.writing.scan.eligibility": "prose_scan.eligibility",
+    f"{PACKAGE}.writing.scan.explicit_names": "prose_scan.explicit_names",
+    f"{PACKAGE}.writing.scan.definitions": "prose_scan.definitions",
+    f"{PACKAGE}.writing.scan.git_resolve": "prose_scan.git_resolve",
+    f"{PACKAGE}.writing.scan.git_links": "prose_scan.git_links",
+    f"{PACKAGE}.writing.scan.link_targets": "prose_scan.link_targets",
     f"{PACKAGE}.writing.check.contract": "prose_contract",
     f"{PACKAGE}.writing.check.render": "prose_render",
 }
@@ -77,17 +77,17 @@ def source_path(module: str) -> Path:
 
 def plugin_path(module: str) -> Path:
     """Return the plugin file that holds the copy of a dotted package module."""
-    return PLUGIN_SCRIPTS / f"{COPIES[module]}.py"
+    return PLUGIN_SCRIPTS.joinpath(*COPIES[module].split(".")).with_suffix(".py")
 
 
 def _rename(match: re.Match[str], origin: str) -> str:
     module = match.group("module")
     if not module.startswith(f"{PACKAGE}."):
         return match.group(0)
-    flat = COPIES.get(module)
-    if flat is None:
+    name = COPIES.get(module)
+    if name is None:
         raise SyncError(f"{origin} imports {module}, which the plugin does not copy.")
-    return f"{match.group('lead')}{flat}"
+    return f"{match.group('lead')}{name}"
 
 
 def _check_imports(text: str, origin: str) -> None:
@@ -156,7 +156,7 @@ def orphan_files(expected: Mapping[Path, str]) -> list[Path]:
     """
     return [
         path
-        for path in sorted(PLUGIN_SCRIPTS.glob("*.py"))
+        for path in sorted(PLUGIN_SCRIPTS.rglob("*.py"))
         if path not in expected and path.read_text(encoding="utf-8").startswith(GENERATED_MARK)
     ]
 

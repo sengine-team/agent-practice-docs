@@ -7,14 +7,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, final
 
-from prose_document import SKIP, Block, inline_reference
-from prose_inline import inline_ranges
+from prose_scan.document import SKIP, Block, inline_reference
+from prose_scan.inline import inline_ranges
 
 if TYPE_CHECKING:
     from markdown_it import MarkdownIt
     from markdown_it.token import Token
     from markdown_it.utils import EnvType
-    from prose_document import (
+
+    from prose_scan.document import (
         InlineReference,
         ScopeContract,
         Source,

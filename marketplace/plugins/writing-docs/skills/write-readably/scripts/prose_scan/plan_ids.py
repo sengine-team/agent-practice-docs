@@ -7,12 +7,12 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from prose_findings import STOP, WORD, word_set
-from prose_known import KNOWN_MODULES
+from prose_scan.findings import STOP, WORD, word_set
+from prose_scan.known_names import KNOWN_MODULES
 
 if TYPE_CHECKING:
-    from prose_document import Block, ProseScope
-    from prose_findings import RuleProfile
+    from prose_scan.document import Block, ProseScope
+    from prose_scan.findings import RuleProfile
 
 
 ID_SHAPE = re.compile(

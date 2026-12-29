@@ -8,17 +8,17 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Protocol
 
-from prose_definitions import REFERENCE_RULES
-from prose_git import MISSING_GUIDANCE
+from prose_scan.definitions import REFERENCE_RULES
+from prose_scan.git_links import MISSING_GUIDANCE
 from prose_types import is_integer, is_object, records
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from prose_definitions import ReferenceGroup
-    from prose_eligibility import EditorEligibility
-    from prose_git import GitReference
-    from prose_rules import ScanReport
+    from prose_scan.definitions import ReferenceGroup
+    from prose_scan.eligibility import EditorEligibility
+    from prose_scan.git_links import GitReference
+    from prose_scan.rules import ScanReport
 
 
 class ScanOutput(Protocol):

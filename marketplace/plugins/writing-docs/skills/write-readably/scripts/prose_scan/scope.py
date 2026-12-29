@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING, final
 
-from prose_document import (
+from prose_scan.document import (
     SKIP,
     Block,
     ProseScope,
@@ -21,23 +21,24 @@ from prose_document import (
     next_section,
     validate_contract,
 )
-from prose_inline import (
+from prose_scan.inline import (
     inline_ranges,
     source_positions,
 )
-from prose_tables import TableReader, masked
+from prose_scan.tables import TableReader, masked
 
 if TYPE_CHECKING:
     from markdown_it.token import Token
     from markdown_it.utils import EnvType
-    from prose_document import (
+
+    from prose_scan.document import (
         InlineReference,
         ScopeContract,
         SectionPath,
         Span,
     )
-    from prose_inline import Inline
-    from prose_tables import Limits
+    from prose_scan.inline import Inline
+    from prose_scan.tables import Limits
 
 
 def _should_map_block(span: Span, limits: Limits) -> bool:

@@ -23,6 +23,7 @@ from scripts.sync_writing_fallback import (
     ROOT,
     SyncError,
     main,
+    plugin_path,
     render,
     render_all,
     source_path,
@@ -62,15 +63,13 @@ def test_plugin_copies_match_the_package_source() -> None:
 def test_sprawl_skips_exactly_the_generated_copies() -> None:
     config = tomllib.loads((ROOT / "agent-practice-sprawl.toml").read_text(encoding="utf-8"))
     generated: list[str] = config["growth"]["generated"]
-    copies = sorted(
-        f"{PLUGIN_SCRIPTS.relative_to(ROOT).as_posix()}/{n}.py" for n in COPIES.values()
-    )
+    copies = sorted(plugin_path(module).relative_to(ROOT).as_posix() for module in COPIES)
     assert sorted(generated) == copies
 
 
 def test_every_copy_names_its_source() -> None:
-    for module, flat in COPIES.items():
-        text = (PLUGIN_SCRIPTS / f"{flat}.py").read_text(encoding="utf-8")
+    for module in COPIES:
+        text = plugin_path(module).read_text(encoding="utf-8")
         assert text.startswith(GENERATED_MARK)
         assert source_path(module).relative_to(ROOT).as_posix() in text.splitlines()[1]
 

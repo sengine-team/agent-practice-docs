@@ -8,13 +8,14 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
-from prose_document import Source, markdown, markdown_source
-from prose_inline import inline_ranges, source_positions
+from prose_scan.document import Source, markdown, markdown_source
+from prose_scan.inline import inline_ranges, source_positions
 
 if TYPE_CHECKING:
     from markdown_it import MarkdownIt
     from markdown_it.utils import EnvType
-    from prose_document import Span
+
+    from prose_scan.document import Span
 
 
 @dataclass(frozen=True)

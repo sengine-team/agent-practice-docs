@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from prose_structure import (
+from prose_scan.structure import (
     extract_doc_kind,
     line_structure,
     protected_ratios,
@@ -16,8 +16,8 @@ from prose_structure import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from prose_document import ProseScope
-    from prose_rules import Metrics
+    from prose_scan.document import ProseScope
+    from prose_scan.rules import Metrics
 
 
 OPERATIONAL_DOC_KINDS: Final = frozenset({"feature", "runbook", "checklist"})

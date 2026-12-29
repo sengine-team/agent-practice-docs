@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from prose_plan_ids import is_opaque_reference
+from prose_scan.plan_ids import is_opaque_reference
 
 if TYPE_CHECKING:
     from markdown_it.token import Token

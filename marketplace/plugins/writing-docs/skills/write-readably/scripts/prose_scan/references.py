@@ -7,14 +7,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Protocol
 
-from prose_findings import STOP, WORD, finding, word_set
-from prose_git_refs import (
+from prose_scan.findings import STOP, WORD, finding, word_set
+from prose_scan.git_refs import (
     commit_reference,
     commit_role,
     has_short_id_label,
     is_labeled_digest,
 )
-from prose_plan_ids import (
+from prose_scan.plan_ids import (
     ENV_VARIABLE,
     HASH_RANGE,
     ID_REFERENCE_WORDS,
@@ -28,8 +28,8 @@ from prose_plan_ids import (
 )
 
 if TYPE_CHECKING:
-    from prose_document import Block, InlineReference
-    from prose_findings import Finding, Place, RuleProfile
+    from prose_scan.document import Block, InlineReference
+    from prose_scan.findings import Finding, Place, RuleProfile
 
 
 class PathResolver(Protocol):

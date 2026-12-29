@@ -9,19 +9,20 @@ from dataclasses import dataclass
 from hashlib import sha256
 from typing import TYPE_CHECKING, Literal, final
 
-from prose_document import Source, markdown, markdown_source
-from prose_explicit_names import (
+from prose_scan.document import Source, markdown, markdown_source
+from prose_scan.explicit_names import (
     explicit_name,
     usable_label,
     visible_text,
 )
-from prose_findings import sentence_spans
+from prose_scan.findings import sentence_spans
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from markdown_it.token import Token
-    from prose_findings import Finding
+
+    from prose_scan.findings import Finding
 
 
 REFERENCE_RULES = frozenset({"bare-plan-id", "unexplained-reference"})

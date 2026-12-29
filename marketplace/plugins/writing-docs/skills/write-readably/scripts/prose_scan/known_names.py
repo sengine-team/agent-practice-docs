@@ -9,8 +9,9 @@ import re
 import tomllib
 from typing import TYPE_CHECKING
 
-from prose_findings import word_set
 from prose_types import is_list, is_object
+
+from prose_scan.findings import word_set
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator

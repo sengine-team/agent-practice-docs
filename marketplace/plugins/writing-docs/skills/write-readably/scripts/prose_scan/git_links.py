@@ -7,20 +7,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from prose_findings import location
-from prose_git_refs import (
+from prose_scan.findings import location
+from prose_scan.git_refs import (
     COMMIT_REFERENCES,
     commit_reference,
     commit_role,
     has_short_id_label,
     is_labeled_digest,
 )
-from prose_git_resolve import target_url
+from prose_scan.git_resolve import target_url
 
 if TYPE_CHECKING:
-    from prose_document import Block, ProseScope, Span
-    from prose_git_refs import CommitReference
-    from prose_git_resolve import Commit, GitLinks, GitResolver
+    from prose_scan.document import Block, ProseScope, Span
+    from prose_scan.git_refs import CommitReference
+    from prose_scan.git_resolve import Commit, GitLinks, GitResolver
 
 
 # A missing object is usually a commit in another repository, so say so.

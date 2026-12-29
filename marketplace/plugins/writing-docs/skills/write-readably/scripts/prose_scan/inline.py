@@ -25,7 +25,8 @@ if TYPE_CHECKING:
     from markdown_it.rules_inline import StateInline
     from markdown_it.token import Token
     from markdown_it.utils import EnvType
-    from prose_document import Source, Span
+
+    from prose_scan.document import Source, Span
 
 
 _CITATION = re.compile(r"\[(?:[A-Z]+\d+)(?:\s*,\s*[A-Z]+\d+)*\]")

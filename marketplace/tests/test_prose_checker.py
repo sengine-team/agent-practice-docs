@@ -280,10 +280,10 @@ def test_table_lookup_cell_is_not_flagged(tmp_path: Path) -> None:
 PROBE = """
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from prose_findings import RuleProfile
-from prose_rules import scan
-from prose_document import ScopeContract
-from prose_scope import extract_scope
+from prose_scan.findings import RuleProfile
+from prose_scan.rules import scan
+from prose_scan.document import ScopeContract
+from prose_scan.scope import extract_scope
 scope = extract_scope(sys.stdin.buffer.read(), ScopeContract())
 metrics = scan(scope, RuleProfile()).metrics
 print(json.dumps({

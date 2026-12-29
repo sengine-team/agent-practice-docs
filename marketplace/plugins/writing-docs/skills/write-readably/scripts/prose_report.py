@@ -10,12 +10,12 @@ from prose_contract import load_contract, load_profile
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from prose_definitions import ReferenceGroup
-    from prose_document import ProseScope, ScopeContract
-    from prose_eligibility import EditorEligibility
-    from prose_git import GitReference
-    from prose_git_resolve import GitLinks
-    from prose_rules import ScanReport
+    from prose_scan.definitions import ReferenceGroup
+    from prose_scan.document import ProseScope, ScopeContract
+    from prose_scan.eligibility import EditorEligibility
+    from prose_scan.git_links import GitReference
+    from prose_scan.git_resolve import GitLinks
+    from prose_scan.rules import ScanReport
 
 
 def draft_scope(
@@ -26,7 +26,7 @@ def draft_scope(
     extra_sources: tuple[Path, ...],
 ) -> tuple[ProseScope, ScopeContract]:
     from prose_anchors import resolve_anchors, resolve_document_anchors
-    from prose_scope import extract_scope
+    from prose_scan.scope import extract_scope
 
     contract = load_contract(contract_path, source)
     if repo is None:
@@ -52,8 +52,8 @@ def draft_scope(
 def inspect_git(
     scope: ProseScope, git_repo: Path | None, links: GitLinks
 ) -> tuple[GitReference, ...]:
-    from prose_git import inspect_references
-    from prose_git_resolve import GitResolver
+    from prose_scan.git_links import inspect_references
+    from prose_scan.git_resolve import GitResolver
 
     if git_repo is None:
         if links.commit or links.compare:
@@ -88,11 +88,11 @@ def scan_document(
     file: Path, source: bytes, contract: Path | None, request: ScanRequest
 ) -> ScanResult:
     """Scan one document and build the JSON that ``scan --format json`` prints."""
-    from prose_definitions import group_references
-    from prose_eligibility import assess_editor_eligibility
-    from prose_known import dependency_names
     from prose_paths import tracked_paths
-    from prose_rules import scan
+    from prose_scan.definitions import group_references
+    from prose_scan.eligibility import assess_editor_eligibility
+    from prose_scan.known_names import dependency_names
+    from prose_scan.rules import scan
 
     repo, git_repo = request.repo, request.git_repo
     scope, loaded = draft_scope(file, source, contract, repo, request.reference_sources)

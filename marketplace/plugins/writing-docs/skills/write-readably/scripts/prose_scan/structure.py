@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from prose_document import ProseScope, Span
+    from prose_scan.document import ProseScope, Span
 
 
 _FM_KIND = re.compile(r"^\s*kind\s*:\s*(.+?)\s*$", re.IGNORECASE)

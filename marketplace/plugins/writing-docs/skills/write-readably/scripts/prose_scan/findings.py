@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from prose_document import Block, ProseScope, Span
+    from prose_scan.document import Block, ProseScope, Span
 
 
 def word_set(text: str) -> frozenset[str]:

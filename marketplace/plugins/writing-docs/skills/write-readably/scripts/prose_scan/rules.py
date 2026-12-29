@@ -10,14 +10,14 @@ from hashlib import sha256
 from statistics import mean
 from typing import TYPE_CHECKING
 
-from prose_findings import WORD, Place, finding, sentence_spans
-from prose_plan_ids import is_lookup_cell
-from prose_references import reference_findings
+from prose_scan.findings import WORD, Place, finding, sentence_spans
+from prose_scan.plan_ids import is_lookup_cell
+from prose_scan.references import reference_findings
 
 if TYPE_CHECKING:
-    from prose_document import ProseScope, Span
-    from prose_findings import Finding, RuleProfile
-    from prose_references import PathResolver
+    from prose_scan.document import ProseScope, Span
+    from prose_scan.findings import Finding, RuleProfile
+    from prose_scan.references import PathResolver
 
 
 @dataclass(frozen=True)
