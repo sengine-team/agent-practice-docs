@@ -14,7 +14,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.benchmarks import daemon_runtime_trial
+from scripts.benchmarks import (
+    daemon_runtime_trial,
+    llama_http,
+    llama_responses,
+    trial_child,
+)
 from tests.benchmarks.runtime_trials.daemon_runtime_trial_support import (
     FakeChild,
     FakeTransport,
@@ -61,10 +66,10 @@ def test_trial_provider_uses_only_its_recorded_child_and_checks_artifact(tmp_pat
 
 
 def test_default_child_launcher_rejects_non_linux_platform(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(daemon_runtime_trial.sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "platform", "darwin")
 
-    with pytest.raises(daemon_runtime_trial.DaemonRuntimeTrialError, match="requires Linux"):
-        daemon_runtime_trial.launch_owned_child(["harmless-child"])
+    with pytest.raises(llama_responses.DaemonRuntimeTrialError, match="requires Linux"):
+        trial_child.launch_owned_child(["harmless-child"])
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
@@ -83,9 +88,7 @@ def test_default_child_launcher_survives_creating_thread_exit(tmp_path: Path) ->
 
     def launch_from_loader_thread() -> None:
         launched.append(
-            daemon_runtime_trial.launch_owned_child(
-                [sys.executable, "-c", child_code, str(child_pid_file)]
-            )
+            trial_child.launch_owned_child([sys.executable, "-c", child_code, str(child_pid_file)])
         )
 
     loader = threading.Thread(target=launch_from_loader_thread)
@@ -158,7 +161,7 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
         "from pathlib import Path\n"
         "import sys\n"
         "import time\n"
-        "from scripts.benchmarks.daemon_runtime_trial import launch_owned_child\n"
+        "from scripts.benchmarks.trial_child import launch_owned_child\n"
         f"child = launch_owned_child([sys.executable, '-c', {child_code!r}, sys.argv[1]])\n"
         "Path(sys.argv[2]).write_text(str(child.pid), encoding='utf-8')\n"
         "time.sleep(30)\n"
@@ -328,7 +331,7 @@ def test_trial_provider_does_not_accept_foreign_loopback_server(
     child = FakeChild(pid=708)
     provider = daemon_runtime_trial.LlamaCppTrialProvider(
         configuration=configuration,
-        transport=daemon_runtime_trial.LoopbackLlamaTransport(port),
+        transport=llama_http.LoopbackLlamaTransport(port),
         launcher=lambda _command: child,
     )
     try:

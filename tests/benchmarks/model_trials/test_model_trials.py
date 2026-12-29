@@ -8,7 +8,16 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.benchmarks import frozen_baseline, model_trials, retrieval_eval, trial_endpoints
+from scripts.benchmarks import (
+    candidate_scoring,
+    embedding_cache,
+    frozen_baseline,
+    frozen_index,
+    model_trials,
+    retrieval_dataset,
+    trial_endpoints,
+)
+from scripts.benchmarks.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -151,25 +160,15 @@ def test_cache_rejects_model_or_input_identity_mismatch(tmp_path: Path) -> None:
         transport=_Transport({"data": [{"index": 0, "embedding": [1.0, 0.0]}]}),
         timeout_seconds=1.0,
     )
-    first = trial_endpoints.load_or_encode_cached(
-        cache_dir=cache,
-        namespace="documents",
-        model=_model(),
-        inputs=_inputs(),
-        texts=["text"],
-        encoder=client,
-    )
+    first = embedding_cache.EmbeddingCache(
+        cache_dir=cache, model=_model(), inputs=_inputs()
+    ).load_or_encode("documents", ["text"], encoder=client)
     assert first.cache_hit is False
 
     with pytest.raises(frozen_baseline.ProvenanceError, match="identity"):
-        trial_endpoints.load_or_encode_cached(
-            cache_dir=cache,
-            namespace="documents",
-            model=_model(dimensions=3),
-            inputs=_inputs(),
-            texts=["text"],
-            encoder=client,
-        )
+        embedding_cache.EmbeddingCache(
+            cache_dir=cache, model=_model(dimensions=3), inputs=_inputs()
+        ).load_or_encode("documents", ["text"], encoder=client)
 
 
 def test_frozen_sqlite_control_is_read_only_and_chunk_identity_checked(tmp_path: Path) -> None:
@@ -177,10 +176,10 @@ def test_frozen_sqlite_control_is_read_only_and_chunk_identity_checked(tmp_path:
     index = tmp_path / f"index{special}.sqlite"
     _write_index(index)
 
-    scores = frozen_baseline.lexical_scores(
+    scores = frozen_index.lexical_scores(
         index_path=index, query="embedding retrieval", candidate_limit=30
     )
-    chunks = frozen_baseline.frozen_chunks(index)
+    chunks = frozen_index.frozen_chunks(index)
 
     assert scores["docs/guide.md"] > 0
     assert chunks == (("docs/guide.md", "Embedding retrieval guide."),)
@@ -229,39 +228,43 @@ def test_loopback_requirement_rejects_remote_candidate_endpoint() -> None:
 def test_candidate_trial_records_fixed_pre_and_post_rerank_paths(tmp_path: Path) -> None:
     index = tmp_path / "index.sqlite"
     _write_index(index)
-    query = retrieval_eval.EvalQuery(
+    query = retrieval_dataset.EvalQuery(
         identifier="query",
         query="embedding retrieval",
         relevance={"docs/guide.md": 3},
         source_ref="fixture",
         judgment="draft-primary-source-label",
     )
-    chunks = frozen_baseline.frozen_chunks(index)
+    chunks = frozen_index.frozen_chunks(index)
     inputs = frozen_baseline.TrialInputs(
         corpus_sha256="c" * 64,
         dataset_sha256="d" * 64,
         configuration_sha256="e" * 64,
         baseline_report_sha256="f" * 64,
-        chunks_sha256=frozen_baseline.fingerprint(chunks),
+        chunks_sha256=fingerprint(chunks),
     )
-    result = model_trials.run_candidate_trial(
-        queries=[query],
-        index_path=index,
-        chunks=chunks,
-        chunk_vectors=[(1.0, 0.0)],
-        query_vectors=[(1.0, 0.0)],
-        query_encoding_latencies_ms=[1.0],
-        lifecycle_by_query={"query": {"docs/guide.md": None}},
-        candidate_limit=30,
-        reranker=None,
+    result = candidate_scoring.run_candidate_trial(
+        candidate_scoring.TrialControl(
+            queries=[query],
+            index_path=index,
+            chunks=chunks,
+            inputs=inputs,
+            lifecycle_by_query={"query": {"docs/guide.md": None}},
+            candidate_limit=30,
+        ),
+        candidate_scoring.CandidateEncodings(
+            chunk_vectors=[(1.0, 0.0)],
+            query_vectors=[(1.0, 0.0)],
+            query_latencies_ms=[1.0],
+            documents=trial_endpoints.TimedVectors(
+                vectors=((1.0, 0.0),), latency_ms=2.0, cache_hit=False
+            ),
+            queries=trial_endpoints.TimedVectors(
+                vectors=((1.0, 0.0),), latency_ms=1.0, cache_hit=False
+            ),
+        ),
         model=_model(),
-        inputs=inputs,
-        document_encoding=trial_endpoints.TimedVectors(
-            vectors=((1.0, 0.0),), latency_ms=2.0, cache_hit=False
-        ),
-        query_encoding=trial_endpoints.TimedVectors(
-            vectors=((1.0, 0.0),), latency_ms=1.0, cache_hit=False
-        ),
+        reranker=None,
     )
 
     assert result["mean_pre_metrics"]["recall@1"] == 1.0

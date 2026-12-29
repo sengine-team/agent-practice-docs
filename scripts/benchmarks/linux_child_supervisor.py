@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 import os
 import select
 import signal
@@ -11,24 +10,11 @@ import sys
 import time
 from typing import TYPE_CHECKING
 
+from scripts.benchmarks.trial_child import parse_child_command, stop_owned_child
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from types import FrameType
-
-
-_CHILD_STOP_TIMEOUT_SEC = 2.0
-
-
-def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--expected-owner-pid", type=int, required=True)
-    parser.add_argument("command", nargs=argparse.REMAINDER)
-    arguments = parser.parse_args(argv)
-    if arguments.command[:1] == ["--"]:
-        arguments.command = arguments.command[1:]
-    if not arguments.command:
-        parser.error("a child command is required after --")
-    return arguments
 
 
 def _open_owner_pidfd(expected_owner_pid: int) -> int | None:
@@ -68,20 +54,9 @@ def _spawn_child(command: Sequence[str]) -> subprocess.Popen[bytes]:
     )
 
 
-def _stop_child(child: subprocess.Popen[bytes]) -> None:
-    if child.poll() is not None:
-        return
-    child.terminate()
-    try:
-        child.wait(timeout=_CHILD_STOP_TIMEOUT_SEC)
-    except subprocess.TimeoutExpired:
-        child.kill()
-        child.wait(timeout=_CHILD_STOP_TIMEOUT_SEC)
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Run one child while a pidfd proves its daemon owner remains alive."""
-    arguments = _parse_arguments(argv)
+    arguments = parse_child_command(argv, description=__doc__, pid_option="--expected-owner-pid")
     owner_pidfd = _open_owner_pidfd(arguments.expected_owner_pid)
     child: subprocess.Popen[bytes] | None = None
     stop_requested = False
@@ -98,7 +73,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         child = _spawn_child(arguments.command)
         while True:
             if stop_requested or _owner_has_exited(arguments.expected_owner_pid, owner_pidfd):
-                _stop_child(child)
+                stop_owned_child(child)
                 return 0
             exit_code = child.poll()
             if exit_code is not None:
@@ -111,7 +86,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         signal.signal(signal.SIGTERM, previous_term)
         signal.signal(signal.SIGINT, previous_interrupt)
         if child is not None:
-            _stop_child(child)
+            stop_owned_child(child)
         if owner_pidfd is not None:
             os.close(owner_pidfd)
 

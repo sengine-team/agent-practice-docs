@@ -11,14 +11,21 @@ import pytest
 from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
 from agent_practice_docs.semantic.embedding import embed
-from scripts.benchmarks import frozen_baseline, retrieval_diagnostic_capture, retrieval_eval
+from scripts.benchmarks import (
+    capture_outputs,
+    frozen_baseline,
+    frozen_index,
+    index_coverage,
+    retrieval_dataset,
+    retrieval_diagnostic_capture,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-def _query() -> retrieval_eval.EvalQuery:
-    return retrieval_eval.EvalQuery(
+def _query() -> retrieval_dataset.EvalQuery:
+    return retrieval_dataset.EvalQuery(
         identifier="q1",
         query="shared embedding daemon",
         relevance={"docs/a.md": 3},
@@ -27,8 +34,8 @@ def _query() -> retrieval_eval.EvalQuery:
     )
 
 
-def _inputs() -> retrieval_diagnostic_capture.CaptureInputs:
-    return retrieval_diagnostic_capture.CaptureInputs(
+def _inputs() -> frozen_baseline.CaptureInputs:
+    return frozen_baseline.CaptureInputs(
         corpus_sha256="a" * 64,
         dataset_sha256="b" * 64,
         configuration_sha256="c" * 64,
@@ -77,9 +84,7 @@ def _install_capture_fixtures(
 ) -> None:
     def load_queries(
         *, repo: Path, queries_path: Path, baseline_report: Path
-    ) -> tuple[
-        list[retrieval_eval.EvalQuery], retrieval_diagnostic_capture.CaptureInputs, list[str]
-    ]:
+    ) -> tuple[list[retrieval_dataset.EvalQuery], frozen_baseline.CaptureInputs, list[str]]:
         del repo, queries_path, baseline_report
         return [_query()], _inputs(), ["docs/a.md", "docs/b.md"]
 
@@ -107,7 +112,7 @@ def _install_capture_fixtures(
 
     def coverage(
         index_path: Path, *, chunks: Sequence[tuple[str, str]]
-    ) -> retrieval_diagnostic_capture.VectorCoverageReceipt:
+    ) -> index_coverage.VectorCoverageReceipt:
         del index_path, chunks
         return {
             "expected_chunks": 2,
@@ -127,14 +132,14 @@ def _install_capture_fixtures(
         return {"running": True, "metadata_binding_error": "preserved"}
 
     monkeypatch.setattr(retrieval_diagnostic_capture, "_load_queries_for_report", load_queries)
-    monkeypatch.setattr(frozen_baseline, "frozen_chunks", frozen_chunks)
+    monkeypatch.setattr(frozen_index, "frozen_chunks", frozen_chunks)
     monkeypatch.setattr(frozen_baseline, "frozen_lifecycle_reasons", lifecycle_reasons)
     monkeypatch.setattr(retrieval_diagnostic_capture, "_baseline_public_paths", public_rankings)
-    monkeypatch.setattr(frozen_baseline, "lexical_scores", lexical)
-    monkeypatch.setattr(frozen_baseline, "baseline_vector_scores", dense)
+    monkeypatch.setattr(frozen_index, "lexical_scores", lexical)
+    monkeypatch.setattr(frozen_index, "baseline_vector_scores", dense)
     if patch_coverage:
-        monkeypatch.setattr(retrieval_diagnostic_capture, "_vector_coverage", coverage)
-    monkeypatch.setattr(retrieval_diagnostic_capture.daemon_state, "daemon_status", daemon_status)
+        monkeypatch.setattr(retrieval_diagnostic_capture, "vector_coverage", coverage)
+    monkeypatch.setattr(retrieval_diagnostic_capture.control, "daemon_status", daemon_status)
 
 
 def test_capture_records_raw_and_public_controls_with_daemon_vector(
@@ -298,10 +303,10 @@ def test_publish_receipts_removes_partial_diagnostic_if_vector_publish_fails(
             raise OSError("synthetic vector publish failure")
         link(source, destination, follow_symlinks=follow_symlinks)
 
-    monkeypatch.setattr(retrieval_diagnostic_capture.os, "link", fail_vector_publish)
+    monkeypatch.setattr(capture_outputs.os, "link", fail_vector_publish)
 
     with pytest.raises(OSError, match="vector publish"):
-        retrieval_diagnostic_capture.publish_receipts(
+        capture_outputs.publish_receipts(
             diagnostic_path=diagnostic,
             diagnostic={"fresh": "diagnostic"},
             vectors_path=vectors,
@@ -321,7 +326,7 @@ def test_publish_receipts_refuses_existing_fresh_destination(tmp_path: Path) -> 
     original_vectors = vectors.read_bytes()
 
     with pytest.raises(ValueError, match="existing receipt"):
-        retrieval_diagnostic_capture.publish_receipts(
+        capture_outputs.publish_receipts(
             diagnostic_path=diagnostic,
             diagnostic={"fresh": "diagnostic"},
             vectors_path=vectors,

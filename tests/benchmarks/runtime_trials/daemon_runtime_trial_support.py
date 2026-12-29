@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, TypeIs
 
 from agent_practice_docs.semantic.embedding import server as embed_daemon
-from scripts.benchmarks import daemon_runtime_trial
+from scripts.benchmarks import daemon_runtime_trial, trial_configuration
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -166,12 +166,12 @@ def make_configuration(
     port: int = 19137,
     request_timeout_sec: float = 1800.0,
     context_size: int = 32768,
-    operation: daemon_runtime_trial.TrialOperation = "embedding",
-    pooling: daemon_runtime_trial.PoolingMode = "last",
-) -> daemon_runtime_trial.TrialConfiguration:
+    operation: trial_configuration.TrialOperation = "embedding",
+    pooling: trial_configuration.PoolingMode = "last",
+) -> trial_configuration.TrialConfiguration:
     artifact, digest = write_artifact(tmp_path)
-    return daemon_runtime_trial.TrialConfiguration(
-        model=daemon_runtime_trial.CandidateModel(
+    return trial_configuration.TrialConfiguration(
+        model=trial_configuration.CandidateModel(
             model_id="Qwen/Qwen3-Embedding-0.6B-GGUF",
             revision="candidate-revision-1",
             artifact_sha256=digest,
@@ -194,7 +194,7 @@ def start_trial_daemon(
     tmp_path: Path,
     provider: FakeProvider | daemon_runtime_trial.LlamaCppTrialProvider,
     *,
-    configuration: daemon_runtime_trial.TrialConfiguration,
+    configuration: trial_configuration.TrialConfiguration,
 ) -> RunningDaemon:
     socket_path = tmp_path / "trial.sock"
     nonce = "trial-nonce"

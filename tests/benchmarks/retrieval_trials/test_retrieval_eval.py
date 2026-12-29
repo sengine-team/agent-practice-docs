@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.index.store.backend import RetrievalReport
-from scripts.benchmarks import retrieval_eval
+from scripts.benchmarks import (
+    retrieval_eval,
+    retrieval_paths,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -235,7 +238,7 @@ def test_output_destination_cannot_overwrite_benchmark_inputs(
     _write_queries(queries)
 
     with pytest.raises(ValueError, match="--output"):
-        retrieval_eval.validate_output_destination(
+        retrieval_paths.validate_output_destination(
             output=repo / output_name,
             repo=repo,
             queries_path=queries,

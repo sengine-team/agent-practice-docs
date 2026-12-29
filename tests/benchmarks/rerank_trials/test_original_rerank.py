@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Literal, override
+from typing import TYPE_CHECKING, override
 
 import pytest
 
@@ -10,6 +10,8 @@ from scripts.benchmarks import original_rerank
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from pathlib import Path
+
+    from scripts.benchmarks.baseline_files import BaselineFiles
 
 
 class _Encoding:
@@ -147,10 +149,10 @@ def test_main_both_writes_distinct_fresh_outputs_and_preserves_inputs(
     output = tmp_path / "reports" / "original.json"
     calls: list[str] = []
 
-    def fake_run(*, device: Literal["cpu", "cuda"], **kwargs: object) -> dict[str, object]:
-        del kwargs
-        calls.append(device)
-        return {"device": device}
+    def fake_run(files: BaselineFiles, run: original_rerank.CheckpointRun) -> dict[str, object]:
+        del files
+        calls.append(run.device)
+        return {"device": run.device}
 
     monkeypatch.setattr(original_rerank, "run_original_rerank", fake_run)
 
@@ -231,7 +233,7 @@ def test_main_rejects_output_nested_under_protected_model_before_loading_runtime
     model.mkdir()
     output = model / "receipts" / "original.json"
 
-    def must_not_load(**_kwargs: object) -> dict[str, object]:
+    def must_not_load(*_args: object) -> dict[str, object]:
         raise AssertionError("runtime must not load when output is inside the protected model")
 
     monkeypatch.setattr(original_rerank, "run_original_rerank", must_not_load)

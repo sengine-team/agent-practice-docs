@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import argparse
 import ctypes
 import os
 import signal
 import sys
 from typing import TYPE_CHECKING
+
+from scripts.benchmarks.trial_child import parse_child_command
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -31,21 +32,9 @@ def _set_parent_death_signal(expected_parent_pid: int) -> None:
         raise RuntimeError("daemon owner exited before child launch completed")
 
 
-def _parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--expected-parent-pid", type=int, required=True)
-    parser.add_argument("command", nargs=argparse.REMAINDER)
-    arguments = parser.parse_args(argv)
-    if arguments.command[:1] == ["--"]:
-        arguments.command = arguments.command[1:]
-    if not arguments.command:
-        parser.error("a child command is required after --")
-    return arguments
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Install the parent-death signal and replace this helper with the owned child."""
-    arguments = _parse_arguments(argv)
+    arguments = parse_child_command(argv, description=__doc__, pid_option="--expected-parent-pid")
     _set_parent_death_signal(arguments.expected_parent_pid)
     os.execvp(arguments.command[0], arguments.command)
     return 1  # pragma: no cover - os.execvp only returns after an execution failure

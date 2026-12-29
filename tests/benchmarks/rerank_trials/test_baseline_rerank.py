@@ -10,7 +10,18 @@ import pytest
 
 from agent_practice_docs.core.sqlite_budget import connect_sqlite
 from agent_practice_docs.index.store.vectors import load_sqlite_vec, pack_vector
-from scripts.benchmarks import baseline_rerank, frozen_baseline, retrieval_eval, trial_endpoints
+from scripts.benchmarks import (
+    baseline_binding,
+    baseline_fields,
+    baseline_rerank,
+    frozen_baseline,
+    frozen_index,
+    frozen_replay,
+    retrieval_dataset,
+    trial_endpoints,
+)
+from scripts.benchmarks.baseline_files import BaselineFiles
+from scripts.benchmarks.receipts import fingerprint
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -34,8 +45,8 @@ class _Transport:
         }
 
 
-def _query() -> retrieval_eval.EvalQuery:
-    return retrieval_eval.EvalQuery(
+def _query() -> retrieval_dataset.EvalQuery:
+    return retrieval_dataset.EvalQuery(
         identifier="q1",
         query="baseline rerank test",
         relevance={"docs/00.md": 3},
@@ -60,7 +71,7 @@ def test_real_vec0_baseline_read_supports_special_character_index_path(tmp_path:
             "INSERT INTO chunks_vec(chunk_id, embedding) VALUES (?, ?)", (1, pack_vector(vector))
         )
 
-    scores = frozen_baseline.baseline_vector_scores(
+    scores = frozen_index.baseline_vector_scores(
         index_path=index, query_vector=vector, candidate_limit=1
     )
 
@@ -89,7 +100,7 @@ def _inputs(report: Path, index: Path) -> dict[str, str]:
         "configuration_sha256": "e" * 64,
         "baseline_report_sha256": hashlib.sha256(report.read_bytes()).hexdigest(),
         "hybrid_index_sha256": hashlib.sha256(index.read_bytes()).hexdigest(),
-        "chunks_sha256": frozen_baseline.fingerprint(_chunks()),
+        "chunks_sha256": fingerprint(_chunks()),
     }
 
 
@@ -183,7 +194,7 @@ def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> l
 
     def load_queries(
         path: Path, *, corpus_paths: set[str], dataset_bytes: bytes
-    ) -> list[retrieval_eval.EvalQuery]:
+    ) -> list[retrieval_dataset.EvalQuery]:
         del path, corpus_paths, dataset_bytes
         return [_query()]
 
@@ -202,28 +213,26 @@ def _install_replay_fixtures(monkeypatch: pytest.MonkeyPatch, report: Path) -> l
 
     def replay(
         *,
-        queries: Sequence[retrieval_eval.EvalQuery],
+        queries: Sequence[retrieval_dataset.EvalQuery],
         index_path: Path,
         query_vectors: Mapping[str, Sequence[float]],
         diagnostic: Mapping[str, object],
         lifecycle_reasons: Mapping[str, str | None],
-        candidate_limit: int = 30,
     ) -> None:
         del queries, index_path, query_vectors, diagnostic, lifecycle_reasons
-        assert candidate_limit == 30
         replayed.append(True)
 
     def documents(index: Path) -> dict[str, str]:
         del index
         return {path: f"title: {path}\ntext: full frozen body" for path, _text in _chunks()}
 
-    monkeypatch.setattr(frozen_baseline, "verify_baseline_inputs", verify)
-    monkeypatch.setattr(retrieval_eval, "load_queries", load_queries)
-    monkeypatch.setattr(frozen_baseline, "frozen_chunks", frozen_chunks)
+    monkeypatch.setattr(baseline_binding, "verify_baseline_inputs", verify)
+    monkeypatch.setattr(retrieval_dataset, "load_queries", load_queries)
+    monkeypatch.setattr(frozen_index, "frozen_chunks", frozen_chunks)
     monkeypatch.setattr(frozen_baseline, "load_baseline_query_vectors", vectors)
     monkeypatch.setattr(frozen_baseline, "frozen_lifecycle_reasons", lifecycle)
-    monkeypatch.setattr(frozen_baseline, "replay_baseline_hybrid", replay)
-    monkeypatch.setattr(frozen_baseline, "frozen_document_text", documents)
+    monkeypatch.setattr(frozen_replay, "replay_baseline_hybrid", replay)
+    monkeypatch.setattr(frozen_index, "frozen_document_text", documents)
     return replayed
 
 
@@ -241,12 +250,7 @@ def test_replays_bge_then_reranks_fixed_raw_pool(
     )
 
     result = baseline_rerank.execute_baseline_rerank(
-        repo=tmp_path,
-        queries_path=queries,
-        baseline_report_path=report,
-        diagnostic_path=diagnostic,
-        baseline_index=index,
-        baseline_query_vectors_path=vectors,
+        BaselineFiles(tmp_path, queries, report, diagnostic, index, vectors),
         reranker=reranker,
         timeout_seconds=123.0,
     )
@@ -274,14 +278,9 @@ def test_rejects_wrong_vector_identity_before_replay_or_http(
         timeout_seconds=123.0,
     )
 
-    with pytest.raises(baseline_rerank.BaselineRerankError, match="identity"):
+    with pytest.raises(baseline_fields.BaselineRerankError, match="identity"):
         baseline_rerank.execute_baseline_rerank(
-            repo=tmp_path,
-            queries_path=queries,
-            baseline_report_path=report,
-            diagnostic_path=diagnostic,
-            baseline_index=index,
-            baseline_query_vectors_path=vectors,
+            BaselineFiles(tmp_path, queries, report, diagnostic, index, vectors),
             reranker=reranker,
             timeout_seconds=123.0,
         )
@@ -306,14 +305,9 @@ def test_rejects_diagnostic_input_drift_before_replay_or_http(
         timeout_seconds=123.0,
     )
 
-    with pytest.raises(baseline_rerank.BaselineRerankError, match="does not bind"):
+    with pytest.raises(baseline_fields.BaselineRerankError, match="does not bind"):
         baseline_rerank.execute_baseline_rerank(
-            repo=tmp_path,
-            queries_path=queries,
-            baseline_report_path=report,
-            diagnostic_path=diagnostic,
-            baseline_index=index,
-            baseline_query_vectors_path=vectors,
+            BaselineFiles(tmp_path, queries, report, diagnostic, index, vectors),
             reranker=reranker,
             timeout_seconds=123.0,
         )
@@ -335,14 +329,9 @@ def test_rejects_incomplete_fixed_pool_before_http(
         timeout_seconds=123.0,
     )
 
-    with pytest.raises(baseline_rerank.BaselineRerankError, match="exactly 30"):
+    with pytest.raises(baseline_fields.BaselineRerankError, match="exactly 30"):
         baseline_rerank.execute_baseline_rerank(
-            repo=tmp_path,
-            queries_path=queries,
-            baseline_report_path=report,
-            diagnostic_path=diagnostic,
-            baseline_index=index,
-            baseline_query_vectors_path=vectors,
+            BaselineFiles(tmp_path, queries, report, diagnostic, index, vectors),
             reranker=reranker,
             timeout_seconds=123.0,
         )
@@ -366,12 +355,7 @@ def test_rerank_http_failure_propagates_after_replay(
 
     with pytest.raises(frozen_baseline.HttpProtocolError, match="endpoint failure"):
         baseline_rerank.execute_baseline_rerank(
-            repo=tmp_path,
-            queries_path=queries,
-            baseline_report_path=report,
-            diagnostic_path=diagnostic,
-            baseline_index=index,
-            baseline_query_vectors_path=vectors,
+            BaselineFiles(tmp_path, queries, report, diagnostic, index, vectors),
             reranker=reranker,
             timeout_seconds=123.0,
         )

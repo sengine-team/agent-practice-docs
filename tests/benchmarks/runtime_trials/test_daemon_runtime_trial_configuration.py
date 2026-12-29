@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.semantic import daemon_names
-from scripts.benchmarks import daemon_runtime_trial
+from scripts.benchmarks import daemon_runtime_trial, trial_configuration
 from tests.benchmarks.runtime_trials.daemon_runtime_trial_support import make_configuration
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     command = daemon_configuration.command_for(tmp_path / "candidate.sock", 9.0, "nonce")
 
     assert (
-        daemon_configuration.protocol_version == daemon_runtime_trial.EXPERIMENTAL_PROTOCOL_VERSION
+        daemon_configuration.protocol_version == trial_configuration.EXPERIMENTAL_PROTOCOL_VERSION
     )
     assert daemon_configuration.identity.artifact_sha256 == configuration.model.artifact_sha256
     assert daemon_configuration.identity.preprocessing == configuration.model.preprocessing
@@ -70,8 +70,8 @@ def test_candidate_configuration_rejects_invalid_context_size(
 )
 def test_candidate_configuration_rejects_incompatible_operation_and_pooling(
     tmp_path: Path,
-    operation: daemon_runtime_trial.TrialOperation,
-    pooling: daemon_runtime_trial.PoolingMode,
+    operation: trial_configuration.TrialOperation,
+    pooling: trial_configuration.PoolingMode,
     message: str,
 ) -> None:
     with pytest.raises(ValueError, match=message):
@@ -80,7 +80,7 @@ def test_candidate_configuration_rejects_incompatible_operation_and_pooling(
 
 @pytest.mark.parametrize("pooling", ["last", "mean"])
 def test_embedding_configuration_accepts_explicit_vector_pooling(
-    tmp_path: Path, pooling: daemon_runtime_trial.PoolingMode
+    tmp_path: Path, pooling: trial_configuration.PoolingMode
 ) -> None:
     configuration = make_configuration(tmp_path, pooling=pooling)
 
@@ -100,10 +100,10 @@ def test_trial_cli_requires_and_parses_explicit_runtime_budgets(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     configuration = make_configuration(tmp_path)
-    captured: list[daemon_runtime_trial.TrialConfiguration] = []
+    captured: list[trial_configuration.TrialConfiguration] = []
 
     def capture_trial(
-        trial_configuration: daemon_runtime_trial.TrialConfiguration,
+        trial_configuration: trial_configuration.TrialConfiguration,
         *,
         socket_path: Path,
         idle_ttl_sec: float,
