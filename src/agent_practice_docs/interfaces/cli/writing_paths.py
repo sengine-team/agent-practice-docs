@@ -20,6 +20,13 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.writing.scan.git_resolve import GitLinks
 
+CheckFile = Annotated[Path, typer.Argument(help="The Markdown file to check.")]
+EditFile = Annotated[Path, typer.Argument(help="The Markdown file to edit.")]
+PreviewFile = Annotated[Path, typer.Argument(help="The Markdown file to preview.")]
+NewSession = Annotated[Path, typer.Option("--session", help="The new, empty session folder.")]
+PreparedSession = Annotated[Path, typer.Argument(help="The session folder that prepare wrote.")]
+RepoOpt = Annotated[Path | None, typer.Option("--repo")]
+RequiredGitRepo = Annotated[Path, typer.Option("--git-repo")]
 LinkSources = Annotated[
     list[Path] | None,
     typer.Option(

@@ -41,6 +41,7 @@ COPIES: Final = {
     f"{PACKAGE}.core.type_defs": "prose_types",
     f"{PACKAGE}.writing.scan.document": "prose_document",
     f"{PACKAGE}.writing.scan.inline": "prose_inline",
+    f"{PACKAGE}.writing.scan.inline_links": "prose_inline_links",
     f"{PACKAGE}.writing.scan.tables": "prose_tables",
     f"{PACKAGE}.writing.scan.scope": "prose_scope",
     f"{PACKAGE}.writing.scan.git_refs": "prose_git_refs",

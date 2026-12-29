@@ -28,8 +28,8 @@ from prose_plan_ids import (
 )
 
 if TYPE_CHECKING:
-    from prose_document import Block, InlineReference, ProseScope
-    from prose_findings import Finding, RuleProfile
+    from prose_document import Block, InlineReference
+    from prose_findings import Finding, Place, RuleProfile
 
 
 class PathResolver(Protocol):
@@ -122,6 +122,18 @@ def _is_known_reference(
     )
 
 
+def _identity_of(value: str, profile: RuleProfile, paths: PathResolver | None) -> bool | None:
+    """Say whether a written value needs explaining: True for an ID, None when it does not."""
+    match = ID_SHAPE.fullmatch(value)
+    if match is not None:
+        return True if included_plan_id(match, profile) else None
+    if HASH_RANGE.fullmatch(value) is not None:
+        return True if profile.plan_id_prefixes is None else None
+    if REFERENCE_TARGET.fullmatch(value) is not None:
+        return False
+    return False if paths is not None and paths.missing_heading(value) else None
+
+
 def _reference_needs_context(
     block: Block,
     reference: InlineReference,
@@ -132,17 +144,8 @@ def _reference_needs_context(
     value = reference.value
     if _is_known_reference(block, reference, profile, paths):
         return False
-    match = ID_SHAPE.fullmatch(value)
-    is_identity = match is not None or HASH_RANGE.fullmatch(value) is not None
-    if match is not None:
-        if not included_plan_id(match, profile):
-            return False
-    elif is_identity:
-        if profile.plan_id_prefixes is not None:
-            return False
-    elif REFERENCE_TARGET.fullmatch(value) is None and not (
-        paths is not None and paths.missing_heading(value)
-    ):
+    is_identity = _identity_of(value, profile, paths)
+    if is_identity is None:
         return False
     start, end = reference.syntax_span
     if _has_technical_label(block, start, end, value):
@@ -165,43 +168,44 @@ def _lacks_nearby_words(text: str, start: int, end: int, *, is_identity: bool) -
     return len(terms) < (2 if is_identity else 1)
 
 
-def reference_findings(
-    scope: ProseScope,
-    block: Block,
-    profile: RuleProfile,
-    context: str,
-    paths: PathResolver | None,
-) -> list[Finding]:
+def _is_bare_id(block: Block, match: re.Match[str], profile: RuleProfile) -> bool:
+    """Say whether an ID written in prose gives the reader nothing to go on."""
     text = block.text
+    if not included_plan_id(match, profile) or has_local_plan_name(text, *match.span()):
+        return False
+    if is_trailing_code(text, *match.span()) or _has_technical_label(
+        block, *match.span(), match.group()
+    ):
+        return False
+    if has_qualified_source_line(block, match.group(), match.start()):
+        return False
+    return (
+        commit_reference(text, match.start(), match.group()) is None
+        or commit_role(text, *match.span()) is None
+    )
+
+
+def reference_findings(
+    place: Place, profile: RuleProfile, paths: PathResolver | None
+) -> list[Finding]:
+    block = place.block
     findings = [
         finding(
-            scope,
-            block,
+            place,
             match.span(),
             "bare-plan-id",
             "Give this ID a readable name or say what it refers to.",
-            context=context,
         )
-        for match in ID_SHAPE.finditer(text)
-        if included_plan_id(match, profile)
-        and not has_local_plan_name(text, *match.span())
-        and not is_trailing_code(text, *match.span())
-        and not _has_technical_label(block, *match.span(), match.group())
-        and not has_qualified_source_line(block, match.group(), match.start())
-        and not (
-            commit_reference(text, match.start(), match.group()) is not None
-            and commit_role(text, *match.span()) is not None
-        )
+        for match in ID_SHAPE.finditer(block.text)
+        if _is_bare_id(block, match, profile)
     ]
     findings.extend(
         finding(
-            scope,
-            block,
+            place,
             reference.value_span,
             "unexplained-reference",
             "Say what this reference identifies or why the reader needs it.",
             literal=reference.value,
-            context=context,
         )
         for reference in block.references
         if _reference_needs_context(block, reference, profile, paths)

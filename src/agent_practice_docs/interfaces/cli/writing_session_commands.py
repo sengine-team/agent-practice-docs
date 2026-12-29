@@ -5,8 +5,7 @@ from __future__ import annotations
 import enum
 import os
 import subprocess
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, NoReturn
+from typing import TYPE_CHECKING, NoReturn
 
 import typer
 
@@ -14,13 +13,20 @@ from agent_practice_docs.core.config import load_config
 from agent_practice_docs.interfaces.cli.errors import fail
 from agent_practice_docs.interfaces.cli.output import echo_json, echo_lines, jsonable
 from agent_practice_docs.interfaces.cli.writing_paths import (
+    CheckFile,
     CheckInputs,
     CommitUrlTemplate,
     CompareUrlTemplate,
     DefinitionSources,
+    EditFile,
     GitRepoOpt,
     LinkSources,
+    NewSession,
+    PreparedSession,
+    PreviewFile,
     ProfileOpt,
+    RepoOpt,
+    RequiredGitRepo,
     writing_check_options,
     writing_link_sources,
     writing_optional_path,
@@ -49,8 +55,6 @@ from agent_practice_docs.writing.scan.git_resolve import GitLinks
 if TYPE_CHECKING:
     from agent_practice_docs.core.issues import JsonObject
 
-
-_RepoOpt = Annotated[Path | None, typer.Option("--repo")]
 
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
 
@@ -106,8 +110,8 @@ class CheckFormat(enum.StrEnum):
 
 @writing_app.command("check")
 def writing_check(
-    file: Path = typer.Argument(..., help="The Markdown file to check."),
-    repo: _RepoOpt = None,
+    file: CheckFile,
+    repo: RepoOpt = None,
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
     profile: ProfileOpt = None,
     definition_source: DefinitionSources = None,
@@ -163,9 +167,9 @@ def _session_fields(session: Session) -> dict[str, str]:
 
 @writing_app.command("prepare")
 def writing_prepare(
-    file: Path = typer.Argument(..., help="The Markdown file to edit."),
-    session: Path = typer.Option(..., "--session", help="The new, empty session folder."),
-    repo: _RepoOpt = None,
+    file: EditFile,
+    session: NewSession,
+    repo: RepoOpt = None,
     json_output: bool = typer.Option(False, "--json"),
     editable_lines: str | None = typer.Option(None, "--editable-lines", metavar="START:END"),
     protect_lines: list[str] | None = typer.Option(
@@ -230,7 +234,7 @@ def _verification_text(result: Verification) -> str:
 
 @writing_app.command("verify-edit")
 def writing_verify_edit(
-    session: Path = typer.Argument(..., help="The session folder that prepare wrote."),
+    session: PreparedSession,
     session_sha256: str = typer.Option(..., "--session-sha256"),
     apply: bool = typer.Option(False, "--apply", help="Copy a passing candidate over the source."),
     json_output: bool = typer.Option(False, "--json"),
@@ -258,11 +262,11 @@ def writing_verify_edit(
 
 @writing_app.command("link-commits")
 def writing_link_commits(
-    file: Path = typer.Argument(..., help="The Markdown file to preview."),
-    git_repo: Path = typer.Option(..., "--git-repo"),
+    file: PreviewFile,
+    git_repo: RequiredGitRepo,
     commit_url_template: str = typer.Option(..., "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
-    repo: _RepoOpt = None,
+    repo: RepoOpt = None,
     link_source: LinkSources = None,
 ) -> None:
     """Print FILE with verified Git links added. FILE itself is not changed."""

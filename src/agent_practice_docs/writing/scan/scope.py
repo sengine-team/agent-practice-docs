@@ -98,11 +98,11 @@ class _ScopeBuilder:
             if not token_map:
                 continue
             if token.type in _BLOCK_TOKENS:
-                self._read_fixed(token.type, token_map)
+                self._read_whole_block(token.type, token_map)
             elif token.type == "inline" and token.content:
                 self._read_inline(token, tokens[index - 1], token_map)
 
-    def _read_fixed(self, kind: str, token_map: list[int]) -> None:
+    def _read_whole_block(self, kind: str, token_map: list[int]) -> None:
         span = self.raw.line_bytes(*token_map)
         position = SectionPosition(len(self.sections) - 1, span) if kind == "hr" else None
         self.protect(kind, span, position=position)
@@ -132,7 +132,7 @@ class _ScopeBuilder:
         if not heading:
             for span in container_prefixes(raw, token.content, token_map, positions):
                 self.protect("container-prefix", span)
-        block = self._mask_prose(token.content, offsets, inline, token_map, heading=heading)
+        block = self._mask_prose(token, offsets, inline, heading=heading)
         if heading:
             self._protect_heading(opener.map or token_map, token_map, offsets)
         self.blocks.append(block)
@@ -149,14 +149,16 @@ class _ScopeBuilder:
 
     def _mask_prose(
         self,
-        content: str,
+        token: Token,
         offsets: tuple[Span, ...],
         inline: Inline,
-        token_map: list[int],
         *,
         heading: bool,
     ) -> Block:
-        position = SectionPosition(len(self.sections) - 1, self.raw.line_bytes(*token_map))
+        position = SectionPosition(
+            len(self.sections) - 1, self.raw.line_bytes(*(token.map or [0, 0]))
+        )
+        content = token.content
         chars = list(content)
         references: list[InlineReference] = []
         for kind, start, end in inline.spans:

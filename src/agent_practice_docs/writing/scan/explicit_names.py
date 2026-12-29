@@ -11,13 +11,13 @@ if TYPE_CHECKING:
     from markdown_it.token import Token
 
 
-_PREFIX = re.compile(r"^(?:\[[ xX]\]\s+)?(?:(?:task|step|phase|finding)\s+)?", re.I)
+_PREFIX = re.compile(r"^(?:\[[ xX]\]\s+)?(?:(?:task|step|phase|finding)\s+)?", re.IGNORECASE)
 _DELIMITER = re.compile(r":\s+|\s+[\u2013\u2014-]\s+")
 _PARENTHETICAL = re.compile(r"(.+?)\s+\(([^\s()]+)\)$")
 _GENERIC_LABEL = re.compile(
     r"^(?:(?:see|refer to|look up|same as)\b|(?:above|below|tbd|todo|unknown|commit|commits|"
     r"hash|digest|checksum|reference|source|url|link|path|file|flag|id|identifier)\.?$)",
-    re.I,
+    re.IGNORECASE,
 )
 
 

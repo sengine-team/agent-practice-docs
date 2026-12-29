@@ -79,16 +79,24 @@ def location(source: bytes, position: int) -> tuple[int, int]:
     return prefix.count("\n") + 1, len(prefix.rsplit("\n", 1)[-1].lstrip("\ufeff")) + 1
 
 
+@dataclass(frozen=True)
+class Place:
+    """The block a finding is in, and how that block reads."""
+
+    scope: ProseScope
+    block: Block
+    context: str = "prose"
+
+
 def finding(
-    scope: ProseScope,
-    block: Block,
+    place: Place,
     span: Span,
     rule_id: str,
     message: str,
     *,
     literal: str | None = None,
-    context: str = "prose",
 ) -> Finding:
+    scope, block = place.scope, place.block
     start, end = block.span(*span)
     line, column = location(scope.source, start)
     end_line, end_column = location(scope.source, end)
@@ -97,4 +105,4 @@ def finding(
         if literal is not None
         else re.sub(r"\x00+", " […] ", block.text[span[0] : span[1]]).strip()
     )
-    return Finding(rule_id, line, column, end_line, end_column, evidence, message, context)
+    return Finding(rule_id, line, column, end_line, end_column, evidence, message, place.context)

@@ -8,12 +8,12 @@ from hashlib import sha256
 from statistics import mean
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.writing.scan.findings import WORD, finding, sentence_spans
+from agent_practice_docs.writing.scan.findings import WORD, Place, finding, sentence_spans
 from agent_practice_docs.writing.scan.plan_ids import is_lookup_cell
 from agent_practice_docs.writing.scan.references import reference_findings
 
 if TYPE_CHECKING:
-    from agent_practice_docs.writing.scan.document import Block, ProseScope, Span
+    from agent_practice_docs.writing.scan.document import ProseScope, Span
     from agent_practice_docs.writing.scan.findings import Finding, RuleProfile
     from agent_practice_docs.writing.scan.references import PathResolver
 
@@ -50,12 +50,12 @@ def _phrase_pattern(phrases: tuple[str, ...]) -> re.Pattern[str] | None:
 _HOUSE_PHRASE = "Review this house-style phrase."
 
 
-def _heading_findings(scope: ProseScope, block: Block, profile: RuleProfile) -> list[Finding]:
-    text = block.text
+def _heading_findings(place: Place, profile: RuleProfile) -> list[Finding]:
+    text = place.block.text
     if text.strip().casefold() not in profile.generic_headings:
         return []
     message = "Describe what this section covers."
-    return [finding(scope, block, (0, len(text)), "generic-heading", message)]
+    return [finding(place, (0, len(text)), "generic-heading", message)]
 
 
 @dataclass(frozen=True)
@@ -65,14 +65,13 @@ class _Sentence:
 
 
 def _read_sentence(
-    scope: ProseScope,
-    block: Block,
+    place: Place,
     span: Span,
     profile: RuleProfile,
     openers: re.Pattern[str] | None,
 ) -> _Sentence:
     start, end = span
-    sentence = block.text[start:end]
+    sentence = place.block.text[start:end]
     boundaries = sentence.strip("\0 \t\n")
     first = start + len(sentence) - len(sentence.lstrip("\0 \t\n"))
     length = len(WORD.findall(sentence))
@@ -80,10 +79,10 @@ def _read_sentence(
     if length > profile.long_sentence_words:
         message = f"Review this {length}-word sentence for clarity."
         where = (first, first + len(boundaries))
-        findings.append(finding(scope, block, where, "long-sentence", message))
-    opener = openers.match(block.text, first, end) if openers is not None else None
+        findings.append(finding(place, where, "long-sentence", message))
+    opener = openers.match(place.block.text, first, end) if openers is not None else None
     if opener is not None:
-        findings.append(finding(scope, block, opener.span(), "house-phrase", _HOUSE_PHRASE))
+        findings.append(finding(place, opener.span(), "house-phrase", _HOUSE_PHRASE))
     return _Sentence(length, findings)
 
 
@@ -97,24 +96,25 @@ def scan(
     sentences: list[_Sentence] = []
     paragraphs: list[int] = []
     for block in scope.blocks:
+        place = Place(scope, block)
         text = block.text
         if block.kind == "heading":
-            findings.extend(_heading_findings(scope, block, profile))
+            findings.extend(_heading_findings(place, profile))
         elif words := len(WORD.findall(text)):
             paragraphs.append(words)
             for span in sentence_spans(text):
-                sentence = _read_sentence(scope, block, span, profile, openers)
+                sentence = _read_sentence(place, span, profile, openers)
                 sentences.append(sentence)
                 findings.extend(sentence.findings)
         if phrases is not None:
             findings.extend(
-                finding(scope, block, match.span(), "house-phrase", _HOUSE_PHRASE)
+                finding(place, match.span(), "house-phrase", _HOUSE_PHRASE)
                 for match in phrases.finditer(text.replace("\u2019", "'"))
             )
-        findings.extend(reference_findings(scope, block, profile, "prose", paths))
+        findings.extend(reference_findings(place, profile, paths))
     for cell in scope.cells:
         if not is_lookup_cell(scope, cell):
-            findings.extend(reference_findings(scope, cell, profile, "table", paths))
+            findings.extend(reference_findings(Place(scope, cell, "table"), profile, paths))
     findings.sort(key=lambda found: (found.line, found.column, found.rule_id))
     return ScanReport(
         1,

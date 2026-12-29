@@ -17,6 +17,7 @@ generated = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_git_refs.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_git_resolve.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_inline.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_inline_links.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_known.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_link_targets.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_plan_ids.py",
@@ -1382,10 +1383,11 @@ tests = [
 paths = [
   "src/agent_practice_docs/writing/scan/document.py",
   "src/agent_practice_docs/writing/scan/inline.py",
+  "src/agent_practice_docs/writing/scan/inline_links.py",
   "src/agent_practice_docs/writing/scan/scope.py",
   "src/agent_practice_docs/writing/scan/tables.py",
 ]
-budget_lines = 700
+budget_lines = 660
 reason = "Split from the 1999-line writing scan budget; the children sum to 1999."
 owns = "Map one Markdown document into editable prose and protected regions, with no repository."
 capabilities = []
@@ -1393,7 +1395,7 @@ consumers = ["writing-check", "writing-edit", "interfaces-cli", "writing-rules"]
 may_import = ["core"]
 public = [
   "src/agent_practice_docs/writing/scan/document.py",
-  "src/agent_practice_docs/writing/scan/inline.py",
+  "src/agent_practice_docs/writing/scan/inline_links.py",
   "src/agent_practice_docs/writing/scan/scope.py",
 ]
 exceptions = []
@@ -1421,7 +1423,7 @@ paths = [
   "src/agent_practice_docs/writing/scan/rules.py",
   "src/agent_practice_docs/writing/scan/structure.py",
 ]
-budget_lines = 1299
+budget_lines = 1339
 reason = "Split from the 1999-line writing scan budget; the children sum to 1999."
 owns = "Flag readability problems in a mapped document and resolve its opaque references, with no repository."
 capabilities = ["network", "subprocess"]

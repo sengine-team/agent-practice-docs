@@ -51,37 +51,6 @@ def _locate_cell(raw: Source, token: Token, cursor: int) -> tuple[tuple[Span, ..
     return offsets, found + len(token.content)
 
 
-def _cell_block(
-    parser: MarkdownIt,
-    env: EnvType,
-    raw: Source,
-    token: Token,
-    cursor: int,
-    limits: Limits,
-) -> tuple[Block | None, int]:
-    """Map one table cell to a read-only block; None when it cannot be mapped."""
-    offsets, cursor = _locate_cell(raw, token, cursor)
-    if offsets is None:
-        return None, cursor
-    inline = inline_ranges(parser, env, token.content)
-    if inline.unsupported:
-        return None, cursor
-    chars = list(token.content)
-    references: list[InlineReference] = []
-    limit_start, limit_end, _ = limits
-    for kind, left, right in inline.spans:
-        chars[left:right] = [SKIP] * (right - left)
-        if limit_start <= offsets[left][0] and offsets[right - 1][1] <= limit_end:
-            reference = inline_reference(token.content, kind, left, right)
-            if reference is not None:
-                references.append(reference)
-    for i, (first, last) in enumerate(offsets):
-        if masked(first, last, limits):
-            chars[i] = SKIP
-    block = Block("cell", "".join(chars), offsets, tuple(references), inline.link_labels)
-    return block, cursor
-
-
 @dataclass(frozen=True)
 class _Cell:
     block: Block | None
@@ -156,7 +125,26 @@ class TableReader:
     def _cell(self, token: Token) -> None:
         if self._in_header:
             self._header.append(token.content)
-        block, self._cursor = _cell_block(
-            self._parser, self._env, self._raw, token, self._cursor, self._limits
-        )
-        self._row.append(_Cell(block, token.content, len(self._row)))
+        self._row.append(_Cell(self._map_cell(token), token.content, len(self._row)))
+
+    def _map_cell(self, token: Token) -> Block | None:
+        """Map one table cell to a read-only block; None when it cannot be mapped."""
+        offsets, self._cursor = _locate_cell(self._raw, token, self._cursor)
+        if offsets is None:
+            return None
+        inline = inline_ranges(self._parser, self._env, token.content)
+        if inline.unsupported:
+            return None
+        chars = list(token.content)
+        references: list[InlineReference] = []
+        limit_start, limit_end, _ = self._limits
+        for kind, left, right in inline.spans:
+            chars[left:right] = [SKIP] * (right - left)
+            if limit_start <= offsets[left][0] and offsets[right - 1][1] <= limit_end:
+                reference = inline_reference(token.content, kind, left, right)
+                if reference is not None:
+                    references.append(reference)
+        for i, (first, last) in enumerate(offsets):
+            if masked(first, last, self._limits):
+                chars[i] = SKIP
+        return Block("cell", "".join(chars), offsets, tuple(references), inline.link_labels)

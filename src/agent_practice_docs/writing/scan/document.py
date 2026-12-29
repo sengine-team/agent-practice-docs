@@ -124,8 +124,7 @@ def markdown() -> MarkdownIt:
 def markdown_source(source: Source) -> tuple[str, int]:
     """Hide frontmatter and the BOM while preserving parser line numbers."""
     text = source.text
-    if text.startswith("\ufeff"):
-        text = text[1:]
+    text = text.removeprefix("\ufeff")
     if source.lines[0].lstrip("\ufeff") != "---":
         return text, 0
     end = next(

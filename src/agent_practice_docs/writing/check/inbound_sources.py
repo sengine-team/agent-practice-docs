@@ -125,6 +125,11 @@ def _markdown_links(path: Path, reading: _Reading) -> SourceLinks | None:
     if path not in reading.declared and reading.sessions.owns(resolved):
         # A session's candidate and brief copy the document's links.
         return None
+    return _file_links(path, label, reading)
+
+
+def _file_links(path: Path, label: str, reading: _Reading) -> SourceLinks | None:
+    """Read the links of one Markdown file from disk."""
     try:
         data = path.read_bytes()
     except FileNotFoundError:
@@ -139,7 +144,7 @@ def _markdown_links(path: Path, reading: _Reading) -> SourceLinks | None:
         tokens = tokens_of(data)
     except ValueError as exc:
         return SourceLinks(label, issue=f"{label}: could not inspect backlink source ({exc}).")
-    return SourceLinks(label, _repo_links(tokens, path, root))
+    return SourceLinks(label, _repo_links(tokens, path, reading.root))
 
 
 def _markdown_sources(
