@@ -184,19 +184,12 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
     )
     child_pid: int | None = None
     try:
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and child_pid is None:
-            if child_pid_file.exists():
-                child_pid = int(child_pid_file.read_text(encoding="utf-8"))
-            else:
-                time.sleep(0.01)
+        child_pid = _wait_for_child_pid(child_pid_file)
         assert child_pid is not None, "invented child did not start"
 
         parent.send_signal(parent_signal)
         parent.wait(timeout=2.0)
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and not _process_has_exited(child_pid):
-            time.sleep(0.01)
+        _wait_for_exit(child_pid)
 
         assert _process_has_exited(child_pid)
     finally:
@@ -292,6 +285,38 @@ def test_trial_provider_fails_when_its_child_exits_before_readiness(tmp_path: Pa
     assert provider.last_error() == "candidate child exited before ready with status 1"
 
 
+def _serve_foreign_endpoint(
+    listener: socket.socket, stop: threading.Event, requests: list[bytes]
+) -> None:
+    while not stop.is_set():
+        try:
+            connection, _address = listener.accept()
+        except TimeoutError:
+            continue
+        except OSError:
+            if stop.is_set():
+                return
+            raise
+        with connection:
+            request = connection.recv(4096)
+            requests.append(request)
+            if b"GET /health HTTP/1.1" in request:
+                body = b"{}"
+                response = (
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2"
+                    b"\r\nConnection: close\r\n\r\n" + body
+                )
+            else:
+                body = b'{"data":[{"id":"foreign-model"}]}'
+                response = (
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
+                    + str(len(body)).encode("ascii")
+                    + b"\r\nConnection: close\r\n\r\n"
+                    + body
+                )
+            connection.sendall(response)
+
+
 def test_trial_provider_does_not_accept_foreign_loopback_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -305,36 +330,9 @@ def test_trial_provider_does_not_accept_foreign_loopback_server(
     stop = threading.Event()
     requests: list[bytes] = []
 
-    def serve_foreign_endpoint() -> None:
-        while not stop.is_set():
-            try:
-                connection, _address = listener.accept()
-            except TimeoutError:
-                continue
-            except OSError:
-                if stop.is_set():
-                    return
-                raise
-            with connection:
-                request = connection.recv(4096)
-                requests.append(request)
-                if b"GET /health HTTP/1.1" in request:
-                    body = b"{}"
-                    response = (
-                        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2"
-                        b"\r\nConnection: close\r\n\r\n" + body
-                    )
-                else:
-                    body = b'{"data":[{"id":"foreign-model"}]}'
-                    response = (
-                        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: "
-                        + str(len(body)).encode("ascii")
-                        + b"\r\nConnection: close\r\n\r\n"
-                        + body
-                    )
-                connection.sendall(response)
-
-    thread = threading.Thread(target=serve_foreign_endpoint, daemon=True)
+    thread = threading.Thread(
+        target=_serve_foreign_endpoint, args=(listener, stop, requests), daemon=True
+    )
     thread.start()
     port = listener.getsockname()[1]
     configuration = make_configuration(tmp_path, port=port)

@@ -538,7 +538,17 @@ tests = [
   "tests/project/scripts/plugins/**",
   "tests/project/test_wheel_packages.py",
 ]
-paths = ["scripts/build_plugin.py", "scripts/local_entry.py", "scripts/validate_plugin_artifacts.py"]
+paths = [
+  "scripts/build_plugin.py",
+  "scripts/local_entry.py",
+  "scripts/manifest_checks.py",
+  "scripts/plugin_mcp.py",
+  "scripts/plugin_payload.py",
+  "scripts/plugin_runtime.py",
+  "scripts/plugin_spec.py",
+  "scripts/plugin_version.py",
+  "scripts/validate_plugin_artifacts.py",
+]
 owns = "Build and validate plugin artifacts, install and remove the local CLI link, and print the ACP session entry."
 budget_lines = 1118
 reason = "Measured 1118 nonblank lines."
@@ -554,7 +564,12 @@ tests = [
   "tests/project/installer/test_install_plugin_registration.py",
   "tests/project/scripts/test_plugin_registration.py",
 ]
-paths = ["scripts/plugin_registration.py"]
+paths = [
+  "scripts/host_cli.py",
+  "scripts/marketplace_hosts.py",
+  "scripts/plugin_hosts.py",
+  "scripts/plugin_registration.py",
+]
 owns = "Register and remove staged plugins and MCP entries across Claude, Codex, Grok and Antigravity."
 budget_lines = 296
 reason = "Measured 257 nonblank lines plus 15 percent."
@@ -571,6 +586,8 @@ tests = ["tests/project/scripts/*.py", "tests/project/test_packaging_dev_gates.p
 paths = [
   "scripts/completion_gate.py",
   "scripts/mcp_startup_smoke.py",
+  "scripts/smoke_assertions.py",
+  "scripts/smoke_manifest.py",
   "scripts/writing_slug_parity.py",
 ]
 budget_lines = 815

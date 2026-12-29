@@ -326,9 +326,8 @@ stop_running_daemon() {
 	print_cmd agent-practice-docs embed-daemon stop
 	if [ "$DRY_RUN" -eq 0 ]; then
 		echo "agent-practice-docs: stopping the embedding daemon before reinstalling; a failed stop is ignored" >&2
-		if ! agent-practice-docs embed-daemon stop >/dev/null 2>&1; then
+		agent-practice-docs embed-daemon stop >/dev/null 2>&1 ||
 			echo "agent-practice-docs: the embedding daemon stop failed; continuing" >&2
-		fi
 	fi
 }
 
@@ -473,10 +472,7 @@ prewarm_plugin_env() {
 install_bridge_shim() {
 	bin_dir="${AGENT_PRACTICE_DOCS_BIN_DIR:-$HOME/.local/bin}"
 	shim="$bin_dir/agent-practice-docs"
-	bridge_command="${AGENT_PRACTICE_DOCS_BRIDGE_COMMAND:-}"
-	if [[ -z $bridge_command ]] && ! bridge_command="$(type -P agent-practice-docs-host-bridge)"; then
-		bridge_command="$HOME/.local/bin/agent-practice-docs-host-bridge"
-	fi
+	bridge_command="${AGENT_PRACTICE_DOCS_BRIDGE_COMMAND:-$(type -P agent-practice-docs-host-bridge || echo "$HOME/.local/bin/agent-practice-docs-host-bridge")}"
 	if [[ $bridge_command != /* ]]; then
 		echo "AGENT_PRACTICE_DOCS_BRIDGE_COMMAND must be an absolute path." >&2
 		exit 1
@@ -571,9 +567,8 @@ verify_claude_plugin() {
 		return
 	fi
 	marketplace="agent-practice-docs-${MODE}"
-	if ! plugins_out="$(claude plugin list 2>/dev/null)"; then
+	plugins_out="$(claude plugin list 2>/dev/null)" ||
 		echo "WARNING: 'claude plugin list' exited non-zero; checking what it printed." >&2
-	fi
 	if ! grep -F -A4 "agent-practice-docs@${marketplace}" <<<"$plugins_out" | grep -F "✔ enabled" >/dev/null; then
 		echo "ERROR: Claude registration verification failed: agent-practice-docs@${marketplace} is not" >&2
 		echo "       installed and enabled according to 'claude plugin list'." >&2

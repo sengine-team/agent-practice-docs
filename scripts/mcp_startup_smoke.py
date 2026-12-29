@@ -30,7 +30,7 @@ from scripts.smoke_manifest import load_mcp_command
 if TYPE_CHECKING:
     from scripts.smoke_manifest import McpCommand
 
-_LOG = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 EXPECTED_TOOLS = {
     "agent_practice_docs_search",
     "agent_practice_docs_neighbors",
@@ -78,7 +78,7 @@ def main() -> int:
         return 1
     except (BaseExceptionGroup, Exception) as exc:
         print(f"MCP startup smoke failed: {_format_exception(exc)}", file=sys.stderr)
-        _LOG.error("MCP startup smoke traceback", exc_info=True)
+        logger.exception("MCP startup smoke traceback")
         return 1
     return 0
 
