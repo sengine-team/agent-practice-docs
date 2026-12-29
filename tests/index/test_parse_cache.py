@@ -222,6 +222,19 @@ def test_corrupt_db_returns_none(tmp_path: Path) -> None:
     assert load_cache(db_path, current_version_key()) is None
 
 
+@pytest.mark.parametrize("data", ["[]", "[" * 100_000])
+def test_a_row_with_unexpected_json_returns_none(tmp_path: Path, data: str) -> None:
+    db_path = tmp_path / "index.db"
+    write_cache(
+        db_path, current_version_key(), [ParseRow("docs/a.md", 1.0, "h", _FULL_DOC)], [], []
+    )
+    with sqlite3.connect(db_path) as con:
+        con.execute("UPDATE parse_cache SET data = ?", (data,))
+    con.close()
+
+    assert load_cache(db_path, current_version_key()) is None
+
+
 # ---------------------------------------------------------------------------
 # Additive coexistence: cache tables must not disturb existing FTS tables
 # ---------------------------------------------------------------------------

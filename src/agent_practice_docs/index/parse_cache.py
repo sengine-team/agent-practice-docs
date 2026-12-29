@@ -10,6 +10,7 @@ so it never disturbs the ``docs``, ``chunk_meta``, ``vec_meta``, or
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import date
 from typing import TYPE_CHECKING, NamedTuple
@@ -29,6 +30,8 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.core.parse import ParsedDoc
     from agent_practice_docs.core.references import ReferenceMention
+
+logger = logging.getLogger(__name__)
 
 # Bump when ParsedDoc's shape changes (fields added, removed, or renamed).
 # The whole-cache version key = {agent-practice-docs version}:{schema version} ONLY —
@@ -190,7 +193,9 @@ def load_cache(db_path: Path, version_key: str) -> CacheView | None:
             )
         finally:
             con.close()
-    except (sqlite3.Error, OSError, ValueError, TypeError):
+    except Exception:
+        # Whatever is wrong with a cached row, parsing the documents again fixes it.
+        logger.debug("parse cache is unreadable; rebuilding it", exc_info=True)
         return None
 
 
