@@ -44,7 +44,7 @@ def validate_mcp_server(
     elif command == "uvx":
         _validate_repo_uvx_args(arg_strings, path, errors)
     else:
-        _validate_entry_point_command(command, arg_strings, mode, path, errors)
+        _validate_entry_point_command(command, arg_strings, mode, path=path, errors=errors)
 
 
 def _validate_mcp_env(value: JsonValue | None, path: Path, errors: list[str]) -> None:
@@ -71,6 +71,7 @@ def _validate_entry_point_command(
     command: JsonValue | None,
     arg_strings: list[str],
     mode: str | None,
+    *,
     path: Path,
     errors: list[str],
 ) -> None:
