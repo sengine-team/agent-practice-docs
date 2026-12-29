@@ -1,10 +1,10 @@
 @startuml semantic-search-sequence
 ' Traced on 2026-12-01 from:
 '   index/indexer.py: building the index calls embed.is_available(load=True)
-'   semantic/embedding/embed.py: ensure_loaded -> _ensure_daemon_available
-'     (_kick_daemon_loader sends "ensure", _poll_daemon_status polls "status"); embed_query
+'   semantic/embedding/embed.py: ensure_loaded -> daemon_model.wait_until_ready
+'     (sends "ensure", then polls "status"); embed_query
 '   semantic/daemon_client/control.py request -> client.request, which calls ensure_daemon first;
-'     ensure_daemon spawns `python -m agent_practice_docs.semantic.daemon serve --socket ...`
+'     startup.ensure_daemon spawns `python -m agent_practice_docs.semantic.daemon serve --socket ...`
 '     or, for a connect-only client, raises DaemonUnavailableError
 '   interfaces/mcp/state.py find_docs -> retrieval/search.py search_docs_with_report
 '   index/store/hybrid.py HybridBackend._search_locked: BM25 first, then is_available(),

@@ -1,10 +1,10 @@
 @startuml container
 ' Sources: interfaces/cli/__init__.py (Typer app, `mcp` command), interfaces/mcp/ (MCP server),
 ' semantic/daemon.py and semantic/embedding/server.py (daemon process),
-' semantic/daemon_client/control.py (ensure_daemon spawns the daemon on a Unix socket),
-' semantic/daemon_files.py (socket under $XDG_RUNTIME_DIR/agent-practice-docs/),
-' semantic/settings.py (machine settings file lookup), memory/config.py (state under XDG_STATE_HOME),
-' interfaces/cli/common.py and interfaces/mcp/helpers.py (<repo>/.agent-practice-docs/index.db).
+' semantic/daemon_client/startup.py (ensure_daemon spawns the daemon on a Unix socket),
+' semantic/daemon_names.py (socket under $XDG_RUNTIME_DIR/agent-practice-docs/),
+' semantic/settings_file.py (machine settings file lookup), memory/config.py (state under XDG_STATE_HOME),
+' interfaces/cli/common.py and interfaces/mcp/repo_paths.py (<repo>/.agent-practice-docs/index.db).
 !include <C4/C4_Container>
 !include names.puml
 title Containers: the processes and stores inside Agent Practice Docs

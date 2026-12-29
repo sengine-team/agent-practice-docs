@@ -89,7 +89,7 @@ the charters it may import](../diagrams/package-layers.svg)
 | Layer | Package | Holds |
 |---|---|---|
 | 1 | `core` | configuration, discovery, issues, models, parsing, path safety, references, slugs, shared types, repository resolution, search and SQLite budgets, and `version` |
-| 2 | `semantic` | the shared base `settings`, `provider` and `daemon_files`; `daemon_client/`, which reaches, starts, stops and reports the daemon (`client`, `control`, `report`); and `embedding/`, which produces embeddings and runs the daemon (`embed`, `model_cache`, `server`) |
+| 2 | `semantic` | the shared base: `settings` with its files, `provider`, and the `daemon_*` files that both sides of the socket use; `daemon_client/`, which reaches, starts, stops and reports the daemon (`client`, `control`, `startup`, `shutdown`, `report`); and `embedding/`, which produces embeddings and runs the daemon (`embed`, `model_loading`, `residency`, `server`) |
 | 3 | `index` | the indexer side, `indexer`, `parse_cache`, `graph`, Markdown state, operation transactions, inference, Git diffs, export, lifecycle and conflicts; and `store/`, the SQLite store it writes (`backend`, `hybrid`, `chunk`, `vectors`, database baseline and health) |
 | 4 | `retrieval` | `search` |
 | 5 | `memory` | the read-only memory core: the base `config`, `identity`, `sources` and `state`; and `search/`, which syncs, searches and wakes up from the state database (`store`, `retrieval`, `wakeup`) |
@@ -101,7 +101,7 @@ The entry points follow the packages. The console script is
 `agent_practice_docs.interfaces.cli:app`. The embedding daemon runs as
 `python -m agent_practice_docs.semantic.daemon serve`, a thin entry module for
 `semantic/embedding/server.py`. `agent_practice_docs.semantic.control.ensure_daemon` stays
-importable for installed hosts and re-exports `semantic/daemon_client/control.py`. The `mcp`
+importable for installed hosts and re-exports `semantic/daemon_client/startup.py`. The `mcp`
 command builds its server with `agent_practice_docs.interfaces.mcp.build_server`.
 
 ### Test layout
@@ -194,8 +194,11 @@ the charter's own split layer, and the generated import-linter rules in
 | `retrieval-rerank-trials` | `scripts/benchmarks/baseline_rerank.py`, `scripts/benchmarks/original_rerank.py` | Rerank the frozen baseline's fused candidates through a loopback endpoint or the original in-process checkpoint, and report the before and after metrics. | `core`, `retrieval-trials`, `retrieval-model-trials` |
 | `runtime-trials` | `scripts/benchmarks/cpu_embeddings.py`, `scripts/benchmarks/daemon_runtime_trial.py`, `scripts/benchmarks/linux_child_supervisor.py`, `scripts/benchmarks/linux_parent_death_exec.py` | Measure embedding runtime and supervise the benchmark child process lifetime. | `semantic`, `semantic-embedding` |
 | `core` | `src/agent_practice_docs/core/**` | Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version. | nothing |
-| `semantic` | `src/agent_practice_docs/semantic/daemon_files.py`, `src/agent_practice_docs/semantic/provider.py`, `src/agent_practice_docs/semantic/settings.py` | Resolve semantic settings, describe the embedding provider, and define the daemon's socket, metadata and status files that the client and the daemon share. | `core` |
-| `semantic-daemon-client` | `src/agent_practice_docs/semantic/daemon_client/**`, `src/agent_practice_docs/semantic/control.py` | Reach, start, stop and report the shared embedding daemon from a client process, without loading the model. | `core`, `semantic` |
+| `semantic` | `src/agent_practice_docs/semantic/settings.py`, `src/agent_practice_docs/semantic/settings_file.py`, `src/agent_practice_docs/semantic/settings_values.py`, `src/agent_practice_docs/semantic/variables.py` | Resolve semantic settings from the environment, the machine file and defaults. | nothing |
+| `semantic-daemon-files` | `src/agent_practice_docs/semantic/daemon_connect.py`, `src/agent_practice_docs/semantic/daemon_files.py`, `src/agent_practice_docs/semantic/daemon_framing.py`, `src/agent_practice_docs/semantic/daemon_names.py`, `src/agent_practice_docs/semantic/daemon_ownership.py`, `src/agent_practice_docs/semantic/daemon_stale.py`, `src/agent_practice_docs/semantic/provider.py`, `src/agent_practice_docs/semantic/daemon_client/versions.py` | Name the served model and the daemon's socket, and manage its files, connections, framing and process identity. | `core`, `semantic`, `query-budget` |
+| `semantic-daemon-requests` | `src/agent_practice_docs/semantic/daemon_client/client.py`, `src/agent_practice_docs/semantic/daemon_client/recovery.py`, `src/agent_practice_docs/semantic/daemon_client/remote_daemon.py`, `src/agent_practice_docs/semantic/daemon_client/timeouts.py` | Send requests to the embedding daemon over its socket or remote endpoint, with deadlines and retries. | `core`, `semantic`, `semantic-daemon-files`, `query-budget` |
+| `semantic-daemon-shutdown` | `src/agent_practice_docs/semantic/daemon_client/recorded_process.py`, `src/agent_practice_docs/semantic/daemon_client/shutdown.py` | Identify, stop, kill and reap the local embedding daemon. | `core`, `semantic`, `semantic-daemon-files`, `semantic-daemon-requests` |
+| `semantic-daemon-client` | `src/agent_practice_docs/semantic/control.py`, `src/agent_practice_docs/semantic/daemon_client/control.py`, `src/agent_practice_docs/semantic/daemon_client/daemon_state.py`, `src/agent_practice_docs/semantic/daemon_client/readiness.py`, `src/agent_practice_docs/semantic/daemon_client/report.py`, `src/agent_practice_docs/semantic/daemon_client/startup.py` | Reach, start and report the shared embedding daemon from a client process, without loading the model. | `core`, `semantic`, `semantic-daemon-files`, `semantic-daemon-requests`, `semantic-daemon-shutdown`, `query-budget` |
 | `semantic-embedding` | `src/agent_practice_docs/semantic/embedding/**`, `src/agent_practice_docs/semantic/daemon.py` | Produce embeddings by asking the shared daemon or loading the model in-process, and run the daemon process that serves the model. | `core`, `semantic`, `semantic-daemon-client` |
 | `index` | `src/agent_practice_docs/index/conflicts.py`, `src/agent_practice_docs/index/export.py`, `src/agent_practice_docs/index/gitdiff.py`, `src/agent_practice_docs/index/graph.py`, `src/agent_practice_docs/index/indexer.py`, `src/agent_practice_docs/index/infer.py`, `src/agent_practice_docs/index/lifecycle.py`, `src/agent_practice_docs/index/md_state.py`, `src/agent_practice_docs/index/operation_txn.py`, `src/agent_practice_docs/index/parse_cache.py` | Build the document graph from the repository: discover and parse documents, infer their attributes, cache parses, detect conflicts, and report Markdown state, lifecycle cautions, Git diffs, exports and operation transactions. | `core`, `semantic`, `semantic-embedding`, `index-store` |
 | `index-store` | `src/agent_practice_docs/index/store/**` | Keep the index's SQLite store: the FTS backend, chunks, vectors, hybrid ranking, semantic health and the read-only database baseline. | `core`, `semantic`, `semantic-embedding` |
@@ -241,7 +244,7 @@ covers `documents/`, so its generated import-linter contract stays off `maintena
 `retire/` and `promotion/`. Only `promotion/` may read the memory core.
 `tests/project/test_package_layers.py` enforces that rule and fails if a module sits directly in
 `workflows/` or in a subpackage that no `workflows` charter covers.
-The `semantic` charter lists its three flat files and leaves out `semantic/__init__.py`,
+The `semantic` charter lists its flat files and leaves out `semantic/__init__.py`,
 which counts in `unassigned`. `embedding` may import `daemon_client`, which never imports
 `embedding`, and the shared base imports neither; `tests/project/test_package_layers.py` checks that
 direction too. In the same way, `index/store/` never imports the indexer side, and the

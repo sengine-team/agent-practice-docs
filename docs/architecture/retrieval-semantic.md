@@ -58,14 +58,19 @@ embedders, a torch-free backend) are surveyed in the
   `kill` refuse it. The daemon resolves `unload_after` and its device policy once at startup
   and reports them in status as `model_idle_sec` and `device_policy`. `config show`
   (`daemon_client/report.py`, `settings_report()`) is read-only and never changes socket modes.
-- **A client side and a daemon side over a shared base.** `semantic/daemon_files.py` owns
-  socket naming, metadata, status files, locks and shared constants, beside `settings.py` and
-  `provider.py`. The client side, `semantic/daemon_client/`, holds `client.py`, which sends
-  requests with deadlines and busy retry, `control.py`, which finds, starts, stops and kills a
-  daemon, and `report.py` for `config show`. The daemon side, `semantic/embedding/`, holds
-  `embed.py`, the embedding API that asks the daemon or loads the model in-process,
-  `model_cache.py`, and `server.py`, the daemon's server. The client side never imports the
-  daemon side, and the server never imports the client modules.
+- **A client side and a daemon side over a shared base.** The base holds the settings files,
+  `provider.py` and the `semantic/daemon_*.py` files: `daemon_names.py` names sockets,
+  `daemon_files.py` keeps metadata, status files and locks, `daemon_connect.py` opens
+  connections, `daemon_framing.py` defines the messages, `daemon_ownership.py` checks file
+  owners, and `daemon_stale.py` removes files a dead daemon left.
+  The client side, `semantic/daemon_client/`, holds `client.py`, which sends requests with
+  deadlines, `recovery.py`, which retries them, `startup.py`, `readiness.py` and
+  `daemon_state.py`, which start, wait for and inspect a daemon, `shutdown.py`, which stops and
+  kills one, `control.py`, the entry point over them, and `report.py` for `config show`.
+  The daemon side, `semantic/embedding/`, holds `embed.py`, the embedding API that asks the
+  daemon or loads the model in-process, `model_loading.py`, `residency.py`, which loads and
+  unloads the served model, and `server.py`, the daemon's server. The client side never imports
+  the daemon side, and the server never imports the client modules.
   `semantic/daemon.py` and `semantic/control.py` stay as thin entry modules for
   `python -m agent_practice_docs.semantic.daemon serve` and `semantic.control.ensure_daemon`.
 - **Single shared embedding daemon.** `src/agent_practice_docs/semantic/embedding/server.py` is the
@@ -128,7 +133,7 @@ embedders, a torch-free backend) are surveyed in the
   EMBED_REQUEST_MIN_SEC, EMBED_REQUEST_MAX_SEC)`; control ops keep the flat
   `CLIENT_REQUEST_TIMEOUT_SEC` unless the caller supplies another budget. A busy
   reply is retried with capped, jittered backoff.
-  Jitter and the cap are load-bearing: `_model_lock` is a plain lock with no fairness
+  Jitter and the cap are load-bearing: the model lock is a plain lock with no fairness
   guarantee, so lockstep retries would starve a long document batch behind short
   queries, and uncapped doubling would sleep past the deadline it is meant to respect.
   Documents and queries get different overall budgets — `EMBED_REQUEST_DEADLINE_SEC`
@@ -203,7 +208,7 @@ embedders, a torch-free backend) are surveyed in the
   split, the `SOCKET_ID`/same-uid requirements, and the bring-up.
 - **Side-effect-free pollable status + `ensure` load-trigger (shipped 0.8.0).**
   Polling readiness no longer pins VRAM. The `status` op is a **pure read** built by
-  `_build_status_snapshot()` (`src/agent_practice_docs/semantic/embedding/server.py`). It reports the loader
+  `ModelHost.snapshot()` (`src/agent_practice_docs/semantic/embedding/residency.py`). It reports the loader
   state but **never loads the model**. An observer can therefore poll it at any rate
   without defeating idle-unload. A separate **`ensure`** op triggers loading. It
   starts the background loader without blocking and returns `loading`. Embedding
@@ -227,7 +232,7 @@ embedders, a torch-free backend) are surveyed in the
   It is a sibling of the socket in `AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR`. A host-side tool,
   such as a status tray on the other side of the mount, can read readiness and VRAM
   without importing torch or scraping `nvidia-smi`. `_status_file_body` and
-  `_persist_status_file` build the file. It uses the same `_build_status_snapshot()`
+  `persist_status_file` build the file. It uses the same `ModelHost.snapshot()`
   builder as the wire operation. Separate samples can differ as loader state
   changes. The file adds liveness fields `schema_version` (`1`), `pid`, `protocol`
   (`"4"` for the production configuration), `socket`, `written_at` (wall-clock
@@ -236,8 +241,8 @@ embedders, a torch-free backend) are surveyed in the
   Writes are atomic (`mkstemp` → `fsync` → `os.replace`, `0o600`). The daemon writes
   an initial `idle` snapshot at `listen()` and rewrites it on every loader
   transition (`loading`/`ready`/`error`/`unloaded`). A **dedicated heartbeat thread**
-  (`_run_heartbeat`) refreshes `written_at` every `HEARTBEAT_INTERVAL_SEC` (`2.0`s)
-  in **all** modes. It runs on its own thread and never takes `_model_lock`, so a
+  (`_heartbeat`) refreshes `written_at` every `HEARTBEAT_INTERVAL_SEC` (`2.0`s)
+  in **all** modes. It runs on its own thread and never takes the model lock, so a
   multi-second encode cannot stall it into false staleness. The file is unlinked on
   clean shutdown. An observer can mark the snapshot stale when
   `now - written_at > STATUS_STALE_SEC` (`6.0`s). Staleness does not prove process
@@ -249,14 +254,14 @@ embedders, a torch-free backend) are surveyed in the
   states — `idle`, `loading`, `ready`, `unloaded`, `error` — all exit `0`, and only the
   synthesized `state=unavailable` exits `1`. A supervisor therefore branches on the
   `state` field, treating `error` as a successful read of a failed load rather than a
-  failed read. Backed by `control.loader_status()`
-  (`src/agent_practice_docs/semantic/daemon_client/control.py`), which connects only when the socket is reachable
+  failed read. Backed by `daemon_state.loader_status()`
+  (`src/agent_practice_docs/semantic/daemon_client/daemon_state.py`), which connects only when the socket is reachable
   and then sends the pure `status` op with the metadata nonce.
   The command is torch-free and safe to poll at any rate: it never spawns a daemon,
   never loads the model, never removes stale sockets or metadata, and never kills
   anything — so polling cannot defeat idle model unload or start a second model. It is
   **not** a zero-filesystem-write read, and the docstring says so: resolving the default
-  path via `socket_path()` can create and `chmod` the runtime directory, and `_can_connect`
+  path via `socket_path()` can create and `chmod` the runtime directory, and `can_connect`
   can `chmod` a non-private socket to `0o600`. It never raises; every failure — an
   unconnectable socket, a metadata binding mismatch, a missing nonce, an unusable runtime
   directory, or a non-dict reply — degrades to `_unavailable_status(...)`.
@@ -340,8 +345,8 @@ embedders, a torch-free backend) are surveyed in the
 ## Evidence
 
 - Code: `src/agent_practice_docs/index/store/hybrid.py`, `index/store/chunk.py`, `semantic/embedding/embed.py`,
-  `semantic/embedding/server.py`, `semantic/daemon_files.py`, `semantic/daemon_client/client.py`,
-  `semantic/daemon_client/control.py`, `semantic/daemon_client/report.py`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
+  `semantic/embedding/server.py`, `semantic/embedding/residency.py`, `semantic/daemon_*.py`,
+  `semantic/daemon_client/`, `semantic/settings.py`, `index/store/db_health.py`, `index/indexer.py`, `interfaces/cli/`, `interfaces/mcp/`.
 - Tests: `tests/index/store/hybrid/test_hybrid_*.py`, `test_embed_daemon_*.py`, `test_db_health.py`,
   `test_chunk.py`, `test_search.py`, `tests/interfaces/cli/`, `tests/interfaces/mcp/`, including
   `test_semantic_search_configuration_*`,
