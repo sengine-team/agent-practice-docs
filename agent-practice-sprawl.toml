@@ -118,7 +118,7 @@ exceptions = []
 
 [[module]]
 name = "workflows-cleanup"
-paths = ["src/agent_practice_docs/workflows/maintenance/cleanup.py", "src/agent_practice_docs/workflows/maintenance/cleanup_references.py"]
+paths = ["src/agent_practice_docs/workflows/maintenance/cleanup.py", "src/agent_practice_docs/workflows/maintenance/cleanup_models.py", "src/agent_practice_docs/workflows/maintenance/cleanup_plan.py", "src/agent_practice_docs/workflows/maintenance/cleanup_references.py", "src/agent_practice_docs/workflows/maintenance/cleanup_transaction.py"]
 tests = ["tests/workflows/maintenance/test_cleanup.py"]
 owns = "Plan and apply document cleanup and resolve affected references."
 budget_lines = 1230

@@ -11,7 +11,11 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     repo_parts,
 )
 from agent_practice_docs.workflows.documents.migrate import build_migration_plan
-from agent_practice_docs.workflows.maintenance.cleanup import apply_cleanup_plan, build_cleanup_plan
+from agent_practice_docs.workflows.maintenance.cleanup import (
+    CleanupReview,
+    apply_cleanup_plan,
+    build_cleanup_plan,
+)
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 from agent_practice_docs.workflows.retire import DocRetireService, retirement_requests_from_json
 
@@ -73,10 +77,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         if plan_id is None:
             raise ValueError("cleanup apply requires a plan id")
         result = apply_cleanup_plan(
-            ws.docs_root,
-            plan=plan,
-            plan_id=plan_id,
-            confirm=True,
+            ws.docs_root, CleanupReview(plan=plan, plan_id=plan_id, confirm=True)
         )
         return as_mcp_object(result)
 

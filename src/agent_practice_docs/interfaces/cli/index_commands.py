@@ -25,6 +25,7 @@ from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fa
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
+    CleanupReview,
     apply_cleanup_plan,
     build_cleanup_plan,
 )
@@ -176,10 +177,7 @@ def cleanup(
 
         confirm_or_fail("cleanup apply", yes=yes)
         result = apply_cleanup_plan(
-            repo_root,
-            plan=plan,
-            plan_id=plan_id,
-            confirm=True,
+            repo_root, CleanupReview(plan=plan, plan_id=plan_id, confirm=True)
         )
 
     if json_output:

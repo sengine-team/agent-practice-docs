@@ -16,7 +16,7 @@ from agent_practice_docs.workflows.documents.refactor_refs import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Iterator, Mapping, Sequence
     from pathlib import Path
 
 
@@ -34,15 +34,8 @@ def collect_reference_counts(
 ) -> dict[str, dict[str, int]]:
     counts: dict[str, dict[str, int]] = defaultdict(dict)
     for source in docs:
-        for occurrence in scan_references(repo_root, source, replacements=replacements):
-            moved_source = occurrence.resolved_repo_path
-            if moved_source is None or moved_source not in replacements:
-                continue
-            replacement = _replacement_for_occurrence(occurrence, replacements)
-            if replacement is None or replacement == occurrence.raw_target:
-                continue
-            counts.setdefault(moved_source, {})
-            counts[moved_source][source] = counts[moved_source].get(source, 0) + 1
+        for moved, _occurrence, _replacement in _rewrites(repo_root, source, replacements):
+            counts[moved][source] = counts[moved].get(source, 0) + 1
     return {source: dict(paths) for source, paths in counts.items()}
 
 
@@ -54,31 +47,33 @@ def collect_reference_edits(
     if not replacements:
         return []
 
-    edits: list[ReferenceEdit] = []
-    seen: set[tuple[str, int, int, str]] = set()
+    edits: dict[tuple[str, int, int, str], ReferenceEdit] = {}
     for source in docs:
         validate_destination_path(repo_root, source)
-        for occurrence in scan_references(repo_root, source, replacements=replacements):
-            if occurrence.resolved_repo_path is None:
-                continue
-            if occurrence.resolved_repo_path not in replacements:
-                continue
-            replacement = _replacement_for_occurrence(occurrence, replacements)
-            if replacement is None or replacement == occurrence.raw_target:
-                continue
+        for _moved, occurrence, replacement in _rewrites(repo_root, source, replacements):
             key = (source, occurrence.byte_start, occurrence.byte_end, replacement)
-            if key in seen:
-                continue
-            seen.add(key)
-            edits.append(
-                ReferenceEdit(
-                    path=source,
-                    byte_start=occurrence.byte_start,
-                    byte_end=occurrence.byte_end,
-                    replacement_text=replacement,
-                )
+            edits[key] = ReferenceEdit(
+                path=source,
+                byte_start=occurrence.byte_start,
+                byte_end=occurrence.byte_end,
+                replacement_text=replacement,
             )
-    return sorted(edits, key=lambda item: (item.path, item.byte_start, item.byte_end))
+    return sorted(edits.values(), key=lambda item: (item.path, item.byte_start, item.byte_end))
+
+
+def _rewrites(
+    repo_root: Path,
+    source: str,
+    replacements: Mapping[str, str],
+) -> Iterator[tuple[str, ReferenceOccurrence, str]]:
+    """Yield each reference in ``source`` whose text changes: its moved target and new text."""
+    for occurrence in scan_references(repo_root, source, replacements=replacements):
+        moved = occurrence.resolved_repo_path
+        if moved is None or moved not in replacements:
+            continue
+        replacement = _replacement_for_occurrence(occurrence, replacements)
+        if replacement is not None and replacement != occurrence.raw_target:
+            yield moved, occurrence, replacement
 
 
 def edits_by_path(edits: Sequence[ReferenceEdit]) -> dict[str, list[ReferenceEdit]]:

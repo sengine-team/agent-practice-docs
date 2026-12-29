@@ -10,6 +10,7 @@ from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.index.indexer import build_index
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
+    CleanupReview,
     apply_cleanup_plan,
     build_cleanup_plan,
     cleanup_manifest_relpath,
@@ -106,7 +107,7 @@ def test_apply_rewrites_references_to_moved_non_plan_spec_doc(tmp_path: Path) ->
     )
     plan = build_cleanup_plan(repo)
 
-    result = apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+    result = apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert result.applied is True
     assert not (repo / "docs/superpowers/notes/c.md").exists()
@@ -145,7 +146,7 @@ def test_non_interactive_apply_without_confirmation_fails_without_mutation(
     plan = build_cleanup_plan(repo)
 
     with pytest.raises(CleanupApplyError, match="confirmation"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=False)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=False))
 
     assert (repo / "docs/superpowers/plans/a.md").is_file()
     assert not (repo / "docs/plans/a.md").exists()
@@ -167,7 +168,7 @@ def test_apply_with_stale_plan_id_fails_after_source_or_reference_file_changes(
     (repo / changed_path).write_text("changed\n", encoding="utf-8")
 
     with pytest.raises(CleanupApplyError, match="plan id"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -180,7 +181,7 @@ def test_apply_with_stale_plan_id_fails_after_head_changes(tmp_path: Path) -> No
     _commit_all(repo)
 
     with pytest.raises(CleanupApplyError, match="plan id"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -194,7 +195,7 @@ def test_apply_with_stale_plan_id_fails_after_config_changes(tmp_path: Path) -> 
     )
 
     with pytest.raises(CleanupApplyError, match="plan id"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -208,7 +209,7 @@ def test_apply_with_stale_plan_id_fails_after_db_baseline_changes(tmp_path: Path
     build_index(repo, load_config(repo), db_path, semantic=False)
 
     with pytest.raises(CleanupApplyError, match="plan id"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -223,7 +224,7 @@ def test_apply_with_stale_plan_id_fails_after_candidate_list_changes(tmp_path: P
     _commit_all(repo)
 
     with pytest.raises(CleanupApplyError, match="plan id"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -251,7 +252,7 @@ def test_apply_refuses_dirty_write_set_files_that_were_dirty_before_planning(
     plan = build_cleanup_plan(repo)
 
     with pytest.raises(CleanupApplyError, match="dirty write-set"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").exists()
     assert not (repo / "docs/plans/a.md").exists()
@@ -295,7 +296,7 @@ def test_cleanup_rejects_symlink_manifest_path(tmp_path: Path) -> None:
     manifest.symlink_to(outside_manifest)
 
     with pytest.raises(PathSafetyError, match="symlink"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").is_file()
     assert not (repo / "docs/plans/a.md").exists()
@@ -330,7 +331,7 @@ def test_destination_collision_always_blocks_apply(
 
     assert any("destination exists: docs/plans/a.md" in reason for reason in plan.blocking_reasons)
     with pytest.raises(CleanupApplyError, match="blocking"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").read_text(encoding="utf-8") == "# A\n"
     assert (repo / "docs/plans/a.md").read_text(encoding="utf-8") == destination_body
@@ -346,7 +347,7 @@ def test_apply_rewrites_relative_references_from_sibling_directories(tmp_path: P
     )
     plan = build_cleanup_plan(repo)
 
-    result = apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+    result = apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert result.applied is True
     assert not (repo / "docs/superpowers/plans/a.md").exists()
@@ -365,7 +366,9 @@ def test_apply_accepts_persisted_reviewed_plan_file(tmp_path: Path) -> None:
     plan_file = tmp_path / "cleanup-plan.json"
     plan_file.write_text(plan.model_dump_json(), encoding="utf-8")
 
-    result = apply_cleanup_plan(repo, plan_file=plan_file, plan_id=plan.plan_id, confirm=True)
+    result = apply_cleanup_plan(
+        repo, CleanupReview(plan_file=plan_file, plan_id=plan.plan_id, confirm=True)
+    )
 
     assert result.applied is True
     assert (repo / "docs/plans/a.md").is_file()
@@ -407,7 +410,7 @@ def test_strict_check_failure_rolls_back_files_and_reindexes_db(tmp_path: Path) 
     plan = build_cleanup_plan(repo)
 
     with pytest.raises(CleanupApplyError, match="strict check failed"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").read_text(encoding="utf-8") == (
         "# A\n\nSee [Topic](../../topic.md).\n"
@@ -442,7 +445,7 @@ def test_forced_strict_check_failure_rolls_back_reference_rewrites_and_moves(
     )
 
     with pytest.raises(CleanupApplyError, match="forced strict check failure"):
-        apply_cleanup_plan(repo, plan=plan, plan_id=plan.plan_id, confirm=True)
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
 
     assert (repo / "docs/superpowers/plans/a.md").read_text(encoding="utf-8") == "# A\n"
     assert not (repo / "docs/plans/a.md").exists()
@@ -452,3 +455,33 @@ def test_forced_strict_check_failure_rolls_back_reference_rewrites_and_moves(
     manifest = load_json_object(repo / cleanup_manifest_relpath(plan.plan_id))
     assert manifest["phase"] == "rolled_back"
     assert manifest["rollback_result"] == "completed"
+
+
+def test_failure_between_reference_rewrites_restores_the_files_already_written(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    link = "See [A](superpowers/plans/a.md).\n"
+    repo = _repo(
+        tmp_path,
+        {"docs/superpowers/plans/a.md": "# A\n", "docs/one.md": link, "docs/two.md": link},
+    )
+    plan = build_cleanup_plan(repo)
+    calls: list[bytes] = []
+
+    def fail_second_rewrite(original: bytes, edits: object) -> bytes:
+        calls.append(original)
+        if len(calls) > 1:
+            raise OSError("disk full")
+        return b"rewritten\n"
+
+    monkeypatch.setattr(
+        "agent_practice_docs.workflows.maintenance.cleanup_transaction.apply_edits",
+        fail_second_rewrite,
+    )
+
+    with pytest.raises(CleanupApplyError, match="disk full"):
+        apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))
+
+    assert (repo / "docs/one.md").read_text(encoding="utf-8") == link
+    assert (repo / "docs/two.md").read_text(encoding="utf-8") == link
