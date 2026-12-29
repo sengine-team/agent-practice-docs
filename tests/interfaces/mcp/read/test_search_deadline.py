@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 import unittest.mock as mock
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
@@ -262,25 +263,18 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     # Trigger staleness by writing a new file
     (repo / "docs" / "new.md").write_text("# New\n\nfresh content\n")
 
-    errors: list[Exception] = []
     with mock.patch.object(_srv_state, "build_index", counting_build):
         # Also patch current_mtimes on the tools' index so first fast-path always misses
         barrier = threading.Barrier(8)
 
         def worker() -> None:
-            try:
-                barrier.wait()  # all threads start simultaneously
-                tools.ensure_fresh()
-            except Exception as e:
-                errors.append(e)
+            barrier.wait()  # all threads start simultaneously
+            tools.ensure_fresh()
 
-        threads = [threading.Thread(target=worker) for _ in range(8)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for call in [pool.submit(worker) for _ in range(8)]:
+                call.result()
 
-    assert not errors, f"Thread errors: {errors}"
     assert build_count["n"] <= 1, (
         f"Expected ≤1 build_index call under concurrent load; got {build_count['n']}"
     )
@@ -288,21 +282,16 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
 
 def test_concurrent_find_docs_reads_do_not_trip_sqlite_thread_affinity(tmp_path: Path) -> None:
     repo = _repo(tmp_path)
-    errors: list[Exception] = []
 
     with mock.patch.object(embed, "is_available", return_value=False):
         tools = build_tools(repo)
+        barrier = threading.Barrier(8)
 
-        def worker() -> None:
-            try:
-                tools.find_docs("reader state")
-            except Exception as exc:
-                errors.append(exc)
+        def worker() -> int:
+            barrier.wait()  # one call in each of the eight threads
+            return len(tools.find_docs("reader state"))
 
-        threads = [threading.Thread(target=worker) for _ in range(8)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            counts = [call.result() for call in [pool.submit(worker) for _ in range(8)]]
 
-    assert not errors, f"Thread errors: {errors}"
+    assert counts == [counts[0]] * 8

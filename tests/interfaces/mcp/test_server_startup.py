@@ -5,6 +5,7 @@ from __future__ import annotations
 import threading
 import time
 import unittest.mock as mock
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -244,7 +245,6 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
     original_build_tools = server_lazy_tools.build_tools
     build_count: dict[str, int] = {"n": 0}
     barrier = threading.Barrier(8)
-    errors: list[BaseException] = []
 
     def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
@@ -258,19 +258,13 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
         mcp = _srv.build_server(repo)
 
         def worker() -> None:
-            try:
-                barrier.wait()
-                asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))
-            except BaseException as exc:
-                errors.append(exc)
+            barrier.wait()
+            asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))
 
-        threads = [threading.Thread(target=worker) for _ in range(8)]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join()
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for call in [pool.submit(worker) for _ in range(8)]:
+                call.result()
 
-    assert not errors, f"Thread errors: {errors}"
     assert build_count["n"] == 1
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import socket
 
 import pytest
@@ -14,9 +15,14 @@ def test_verify_peer_uid_accepts_the_local_user_without_so_peercred(
 ) -> None:
     if not hasattr(socket, "AF_UNIX"):
         pytest.skip("AF_UNIX sockets are unavailable")
-    monkeypatch.delattr(socket, "SO_PEERCRED", raising=False)
-    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
+    server, client = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    with server, client:
+        real_uid = os.getuid()
+        monkeypatch.setattr(os, "getuid", lambda: real_uid + 1)
+        if hasattr(socket, "SO_PEERCRED"):
+            with pytest.raises(PermissionError, match="peer uid mismatch"):
+                daemon_connect.verify_peer_uid(server)
+
+        monkeypatch.delattr(socket, "SO_PEERCRED", raising=False)
+
         daemon_connect.verify_peer_uid(server)
-    finally:
-        server.close()

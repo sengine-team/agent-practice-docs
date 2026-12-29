@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-# pyright: reportPrivateUsage=false
 import json
 import os
 import socket
 import stat
 import threading
 import time
+
+# pyright: reportPrivateUsage=false
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
 import pytest
@@ -408,24 +410,15 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     stalled.connect(str(path))
     stalled.sendall(b'{"op": "status"')
 
-    result: list[object] = []
-
-    def second_request() -> None:
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        request = pool.submit(embed_client.request_once, path, {"op": "status"})
         try:
-            result.append(embed_client.request_once(path, {"op": "status"}).result)
-        except Exception as exc:  # pragma: no cover - assertion reports the exception
-            result.append(exc)
-
-    requester = threading.Thread(target=second_request)
-    requester.start()
-    requester.join(timeout=0.2)
-    completed_before_cleanup = not requester.is_alive()
-    stalled.close()
-    requester.join(timeout=1)
+            answer = request.result(timeout=0.2).result  # while the first client still stalls
+        finally:
+            stalled.close()
     thread.join(timeout=1)
 
-    assert completed_before_cleanup
-    assert result == ["alive"]
+    assert answer == "alive"
     assert not thread.is_alive()
 
 
@@ -574,8 +567,8 @@ def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
         try:
             daemon_framing.read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
             result.append(("returned", time.monotonic() - start))
-        except Exception as exc:
-            result.append((type(exc).__name__, time.monotonic() - start))
+        except TimeoutError:
+            result.append(("timed out", time.monotonic() - start))
 
     thread = threading.Thread(target=reader)
     thread.start()
@@ -591,7 +584,7 @@ def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
 
     assert result
     kind, elapsed = result[0]
-    assert kind == "TimeoutError"
+    assert kind == "timed out"
     assert elapsed < 0.12
 
 
