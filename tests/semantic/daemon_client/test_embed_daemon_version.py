@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.core import version
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_names
 from agent_practice_docs.semantic.daemon_client import control, report, versions
 from tests.conftest import json_list, json_string
 
@@ -30,13 +30,13 @@ def _write_metadata(path: Path, daemon_version: str | None) -> None:
         "command": ["daemon"],
         "nonce": "secret",
         "pid": os.getpid(),
-        "protocol": daemon_files.PROTOCOL_VERSION,
+        "protocol": daemon_names.PROTOCOL_VERSION,
         "socket": str(path),
         "source": "test",
     }
     if daemon_version is not None:
         body["version"] = daemon_version
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(json.dumps(body), encoding="utf-8")
     metadata_path.chmod(0o600)
 
@@ -49,7 +49,7 @@ def _reuse_running_daemon(monkeypatch: pytest.MonkeyPatch, path: Path) -> None:
         return True
 
     monkeypatch.setattr(control, "connect_only", lambda: False)
-    monkeypatch.setattr(daemon_files, "can_connect", reachable)
+    monkeypatch.setattr(daemon_connect, "can_connect", reachable)
     monkeypatch.setattr(control.subprocess, "Popen", no_spawn)
     path.parent.mkdir(mode=0o700, exist_ok=True)
 

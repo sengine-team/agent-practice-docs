@@ -8,7 +8,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, cast
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _noop_loader_start
 
@@ -81,7 +81,7 @@ def test_idle_unload_writes_only_the_actual_custom_socket_status(
 ) -> None:
     """The reaper keeps a custom server's unload status beside its actual socket."""
     _install_fake_loader(monkeypatch, tmp_path, available=True, device="cpu")
-    production = daemon_files.default_configuration()
+    production = daemon_names.default_configuration()
     experimental = daemon.DaemonConfiguration(
         identity=production.identity,
         protocol_version="test-experimental",
@@ -90,8 +90,8 @@ def test_idle_unload_writes_only_the_actual_custom_socket_status(
         command_builder=production.command_builder,
     )
     served_socket = tmp_path / "served.sock"
-    served_status = daemon_files.status_file_path(served_socket, configuration=experimental)
-    configured_status = daemon_files.status_file_path(configuration=experimental)
+    served_status = daemon_names.status_file_path(served_socket, configuration=experimental)
+    configured_status = daemon_names.status_file_path(configuration=experimental)
     provider = daemon._ProductionEmbeddingProvider()
 
     state, error = daemon._wait_for_loader(5.0, provider, experimental, served_socket)
@@ -365,4 +365,4 @@ def test_protocol_version_bumped_for_busy_reply_wire_change() -> None:
     a pre-bump client cannot parse a busy envelope, so the digest partition must keep it off a
     new daemon's socket rather than let the two rendezvous.
     """
-    assert daemon_files.PROTOCOL_VERSION == "4"
+    assert daemon_names.PROTOCOL_VERSION == "4"

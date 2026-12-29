@@ -42,6 +42,7 @@ from agent_practice_docs.retrieval.search import (
     build_search_rows,
     search_docs_with_report,
 )
+from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.workflows.documents.checks import list_issues
 
 if TYPE_CHECKING:
@@ -317,12 +318,11 @@ class Tools:
         process); unlike ``backend``, it reflects what a search really did, not what
         this status call's own index happens to be bound to.
         """
-        from agent_practice_docs.semantic import daemon_files
         from agent_practice_docs.semantic.daemon_client import control
         from agent_practice_docs.semantic.embedding import embed
 
         serving_error = embed.last_serving_fallback()
-        marker_error = daemon_files.read_semantic_error()
+        marker_error = daemon_names.read_semantic_error()
         control.reap_recorded_daemon_if_any()
         semantic_error = serving_error or marker_error
         preflight = markdown_state_preflight_payload(

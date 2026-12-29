@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.semantic import daemon_connect, daemon_names
 from tests.semantic.embedding.embed_support import ROOT_SRC, _forbid_inproc_load
 
 if TYPE_CHECKING:
@@ -110,7 +111,6 @@ def test_shared_failure_degrades_without_inproc(
 ) -> None:
     """No daemon and no permission to start one: lexical, a reason, and no in-process model."""
     import agent_practice_docs.semantic.embedding.embed as m
-    from agent_practice_docs.semantic import daemon_files
 
     settings = _use_settings(
         monkeypatch, tmp_path, '[semantic]\nmode = "shared"\nstart = "never"\n'
@@ -119,7 +119,7 @@ def test_shared_failure_degrades_without_inproc(
     _forbid_inproc_load(monkeypatch)
 
     assert m.is_available(load=True) is False
-    socket = daemon_files.socket_path()
+    socket = daemon_names.socket_path()
     missing = (
         f'no shared embedding daemon at {socket}; this client only connects (start = "never"). '
         f'Start the daemon\'s owner, or set start = "auto" or mode = "lexical" in {settings}'
@@ -380,7 +380,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
     class _LocalProvider:
         @property
         def identity(self) -> object:
-            return daemon_files.production_identity()
+            return daemon_names.production_identity()
 
         def ensure_loaded(self) -> bool:
             return True
@@ -426,7 +426,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
         def _local_socket(*_args: object, **_kwargs: object) -> Path:
             return local_sock
 
-        monkeypatch.setattr(daemon_files, "socket_path", _local_socket)
+        monkeypatch.setattr(daemon_names, "socket_path", _local_socket)
         daemon_files.write_metadata(local_sock, nonce="local-nonce", pid=None, command=None)
         thread = threading.Thread(
             target=daemon.serve,
@@ -441,7 +441,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
         thread.start()
         try:
             deadline = time.monotonic() + 5.0
-            while not daemon_files.can_connect(local_sock) and time.monotonic() < deadline:
+            while not daemon_connect.can_connect(local_sock) and time.monotonic() < deadline:
                 time.sleep(0.02)
             assert m.ensure_loaded() is True
             assert m.model_revision() == "rev-local-fallback"

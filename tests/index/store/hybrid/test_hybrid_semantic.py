@@ -18,6 +18,7 @@ import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
+from agent_practice_docs.semantic import daemon_framing, daemon_names
 from tests.conftest import make_short_af_unix_directory
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
 
@@ -46,7 +47,6 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
 
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.semantic import daemon_files
     from agent_practice_docs.semantic.embedding import embed
 
     socket_dir = make_short_af_unix_directory()
@@ -101,7 +101,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
                 "command": None,
                 "nonce": nonce,
                 "pid": None,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(socket_path),
                 "source": "test",
             }
@@ -138,8 +138,8 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         transport.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
         transport.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
         transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
-        transport.setattr(daemon_files, "socket_path", lambda: socket_path)
-        transport.setattr(daemon_files, "MAX_REQUEST_BYTES", request_limit)
+        transport.setattr(daemon_names, "socket_path", lambda: socket_path)
+        transport.setattr(daemon_framing, "MAX_REQUEST_BYTES", request_limit)
 
         try:
             index = build_index(

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -34,39 +34,39 @@ def test_machine_socket_ignores_install_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
-    monkeypatch.setattr(daemon_files, "daemon_module_path", lambda: Path("/opt/a/d.py"))
-    monkeypatch.setattr(daemon_files.sys, "executable", "/usr/bin/python")
-    first = daemon_files.socket_path()
-    monkeypatch.setattr(daemon_files, "daemon_module_path", lambda: Path("/opt/b/d.py"))
-    monkeypatch.setattr(daemon_files.sys, "executable", "/usr/local/bin/python")
-    assert daemon_files.socket_path() == first
+    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    monkeypatch.setattr(daemon_names.sys, "executable", "/usr/bin/python")
+    first = daemon_names.socket_path()
+    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/b/d.py"))
+    monkeypatch.setattr(daemon_names.sys, "executable", "/usr/local/bin/python")
+    assert daemon_names.socket_path() == first
 
 
 def test_machine_socket_identity_is_machine_without_a_token(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert daemon_files._socket_identity() == "machine"
+    assert daemon_names._socket_identity() == "machine"
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team")
-    assert daemon_files._socket_identity() == "id:team"
+    assert daemon_names._socket_identity() == "id:team"
 
 
 def test_socket_id_still_partitions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
-    unpinned = daemon_files.socket_path()
+    unpinned = daemon_names.socket_path()
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team-a")
-    team_a = daemon_files.socket_path()
+    team_a = daemon_names.socket_path()
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "team-b")
-    assert len({unpinned, team_a, daemon_files.socket_path()}) == 3
+    assert len({unpinned, team_a, daemon_names.socket_path()}) == 3
 
 
 def test_explicit_endpoint_is_exact_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     endpoint = tmp_path / "other" / "shared.sock"
     _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
-    assert daemon_files.socket_path() == endpoint
-    configuration = daemon_files.default_configuration()
-    assert daemon_files.socket_path_for_configuration(configuration) == endpoint
-    assert daemon_files.status_file_path() == endpoint.with_name("shared.sock.status.json")
-    assert daemon_files.semantic_error_path() == endpoint.with_name("shared.sock.semantic-error")
+    assert daemon_names.socket_path() == endpoint
+    configuration = daemon_names.default_configuration()
+    assert daemon_names.socket_path_for_configuration(configuration) == endpoint
+    assert daemon_names.status_file_path() == endpoint.with_name("shared.sock.status.json")
+    assert daemon_names.semantic_error_path() == endpoint.with_name("shared.sock.semantic-error")
     assert not endpoint.parent.exists()
 
 
@@ -77,7 +77,7 @@ def test_socket_variables_override_endpoint(
     _write_settings(monkeypatch, tmp_path, f'[semantic]\nendpoint = "unix://{endpoint}"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
     monkeypatch.setattr(control, "semantic_extra_installed", lambda: True)
-    computed = daemon_files.socket_path()
+    computed = daemon_names.socket_path()
     assert computed != endpoint
     assert computed.parent == tmp_path / "sockets"
     assert not control.connect_only()
@@ -103,7 +103,7 @@ def test_explicit_endpoint_never_spawns(tmp_path: Path, monkeypatch: pytest.Monk
     stale.bind(str(endpoint))
     stale.close()
     endpoint.chmod(0o666)
-    metadata = daemon_files.metadata_file_path(endpoint)
+    metadata = daemon_names.metadata_file_path(endpoint)
     metadata.write_text("{}", encoding="utf-8")
 
     with pytest.raises(embed_client.DaemonUnavailableError, match="no shared embedding daemon"):
@@ -192,12 +192,12 @@ def test_device_policy_and_disable_follow_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\ndevice = "cpu"\nmode = "lexical"\n')
-    assert daemon_files.device_policy() == "cpu"
+    assert daemon_names.device_policy() == "cpu"
     marker = tmp_path / "embed.sock.semantic-error"
     marker.write_text("boom")
-    assert daemon_files.read_semantic_error(tmp_path / "embed.sock") is None
+    assert daemon_names.read_semantic_error(tmp_path / "embed.sock") is None
     _write_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
-    assert daemon_files.read_semantic_error(tmp_path / "embed.sock") == "boom"
+    assert daemon_names.read_semantic_error(tmp_path / "embed.sock") == "boom"
 
 
 def test_daemon_reads_unload_after_from_file(
@@ -215,14 +215,14 @@ def test_idle_ttl_defaults_to_stay_up_with_file(
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
 
-    assert daemon_files.idle_ttl_sec() == float("inf")
+    assert daemon_names.idle_ttl_sec() == float("inf")
 
 
 def test_explicit_idle_ttl_still_exits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "120")
 
-    assert daemon_files.idle_ttl_sec() == 120.0
+    assert daemon_names.idle_ttl_sec() == 120.0
 
 
 def test_idle_ttl_keeps_today_default_without_file(
@@ -234,14 +234,14 @@ def test_idle_ttl_keeps_today_default_without_file(
         "agent_practice_docs.semantic.settings.SYSTEM_SETTINGS_PATH", tmp_path / "no-system.toml"
     )
 
-    assert daemon_files.idle_ttl_sec() == daemon_files.DEFAULT_IDLE_TTL_SEC
+    assert daemon_names.idle_ttl_sec() == daemon_names.DEFAULT_IDLE_TTL_SEC
 
 
 def test_unload_after_mismatch_warns(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
-    status: daemon_files.JsonObject = {"state": "ready", "model_idle_sec": 600.0}
+    status: daemon_framing.JsonObject = {"state": "ready", "model_idle_sec": 600.0}
 
     with caplog.at_level("WARNING"):
         control._warn_on_policy_mismatch(status)
@@ -270,7 +270,7 @@ def test_unload_after_match_does_not_warn(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     _write_settings(monkeypatch, tmp_path, '[semantic]\nunload_after = "90s"\n')
-    status: daemon_files.JsonObject = {"state": "ready", "model_idle_sec": 90.0}
+    status: daemon_framing.JsonObject = {"state": "ready", "model_idle_sec": 90.0}
 
     with caplog.at_level("WARNING"):
         control._warn_on_policy_mismatch(status)
@@ -284,7 +284,7 @@ def test_explicit_idle_ttl_ignores_a_broken_settings_file(
     _write_settings(monkeypatch, tmp_path, "not = [valid")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "120")
 
-    assert daemon_files.idle_ttl_sec() == 120.0
+    assert daemon_names.idle_ttl_sec() == 120.0
 
 
 def test_status_op_survives_settings_file_breaking_after_startup(

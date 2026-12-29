@@ -6,7 +6,7 @@ import socket
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect
 
 
 def test_verify_peer_uid_accepts_the_local_user_without_so_peercred(
@@ -17,6 +17,6 @@ def test_verify_peer_uid_accepts_the_local_user_without_so_peercred(
     monkeypatch.delattr(socket, "SO_PEERCRED", raising=False)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
-        daemon_files.verify_peer_uid(server)
+        daemon_connect.verify_peer_uid(server)
     finally:
         server.close()

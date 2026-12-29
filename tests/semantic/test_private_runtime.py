@@ -11,13 +11,13 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 from tests.semantic.private_runtime import stop_daemons_under
 
 
 @pytest.mark.skipif(os.name != "posix", reason="XDG_RUNTIME_DIR and /tmp are POSIX")
 def test_default_socket_folder_is_private_to_this_run() -> None:
-    runtime = daemon_files.socket_dir_location().parent
+    runtime = daemon_names.socket_dir_location().parent
 
     assert runtime.parent == Path("/tmp")
     assert stat.S_IMODE(runtime.stat().st_mode) == 0o700

@@ -14,7 +14,13 @@ from functools import partial
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core import search_budget
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import (
+    daemon_connect,
+    daemon_files,
+    daemon_names,
+    daemon_ownership,
+    daemon_stale,
+)
 from agent_practice_docs.semantic.daemon_client import client, shutdown, versions
 from agent_practice_docs.semantic.daemon_client.client import (
     DaemonBusyError,
@@ -30,7 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
     from agent_practice_docs.semantic.provider import DaemonConfiguration
     from agent_practice_docs.semantic.settings import RemoteEndpoint, SemanticSettings
 
@@ -49,7 +55,7 @@ def clear_remote_cooldown() -> None:
 
 
 def _fallback_to_local_allowed(settings: SemanticSettings) -> bool:
-    return settings.fallback.value == "local" and daemon_files.daemon_ipc_supported()
+    return settings.fallback.value == "local" and daemon_connect.daemon_ipc_supported()
 
 
 def _active_remote(settings: SemanticSettings) -> RemoteEndpoint | None:
@@ -142,15 +148,15 @@ def _ensure_connect_only(target: Path) -> None:
     """Wait for the shared socket without spawning or mutating owner state."""
     search_budget.check()
     tighten = load_semantic_settings().endpoint.value is None
-    if daemon_files.can_connect(target, tighten_mode=tighten):
+    if daemon_connect.can_connect(target, tighten_mode=tighten):
         return
     if (wait := _connect_wait_sec()) > 0:
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline:
-            if daemon_files.can_connect(target, tighten_mode=tighten):
+            if daemon_connect.can_connect(target, tighten_mode=tighten):
                 return
             search_budget.sleep(0.05)
-        if daemon_files.can_connect(target, tighten_mode=tighten):
+        if daemon_connect.can_connect(target, tighten_mode=tighten):
             return
     raise DaemonUnavailableError(_missing_daemon_message(target))
 
@@ -161,8 +167,8 @@ def ensure_daemon(
     search_budget.check()
     if path is None and configuration is None and _ensure_remote_daemon():
         return
-    active_configuration = configuration or daemon_files.default_configuration()
-    target = path or daemon_files.socket_path_for_configuration(active_configuration)
+    active_configuration = configuration or daemon_names.default_configuration()
+    target = path or daemon_names.socket_path_for_configuration(active_configuration)
     if connect_only():
         _ensure_connect_only(target)
         versions.warn_if_daemon_differs(target)
@@ -170,13 +176,13 @@ def ensure_daemon(
 
     import fcntl
 
-    daemon_files.prepare_runtime_dir(target.parent)
-    if daemon_files.can_connect(target):
+    daemon_ownership.prepare_runtime_dir(target.parent)
+    if daemon_connect.can_connect(target):
         versions.warn_if_daemon_differs(target)
         return
 
     lock_path = target.with_suffix(".lock")
-    with daemon_files.open_private_lock(lock_path) as lock_file:
+    with daemon_ownership.open_private_lock(lock_path) as lock_file:
         if search_budget.current_budget() is None:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
         else:
@@ -188,23 +194,23 @@ def ensure_daemon(
                 except BlockingIOError:
                     search_budget.sleep(0.02)
         try:
-            if daemon_files.can_connect(target):
+            if daemon_connect.can_connect(target):
                 versions.warn_if_daemon_differs(target)
                 return
             # Capture the recorded pid before stale cleanup may remove the metadata file.
             _pid_to_reap: int | None = None
             with contextlib.suppress(Exception):
                 _pid_to_reap = daemon_files.read_metadata(target).pid
-            if daemon_files.lstat(target) is None:
+            if daemon_ownership.lstat(target) is None:
                 shutdown.remove_stale_metadata_or_raise(target)
-            daemon_files.remove_stale_socket_or_raise(target)
+            daemon_stale.remove_stale_socket_or_raise(target)
             # Reap any zombie left by the previous daemon before spawning a replacement.
             shutdown.reap_recorded_daemon(_pid_to_reap)
             nonce = secrets.token_urlsafe(32)
             env = dict(os.environ)
             env["AGENT_PRACTICE_DOCS_EMBED_DAEMON"] = "1"
             env["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
-            command = active_configuration.command_for(target, daemon_files.idle_ttl_sec(), nonce)
+            command = active_configuration.command_for(target, daemon_names.idle_ttl_sec(), nonce)
             process = subprocess.Popen(
                 command,
                 stdin=subprocess.DEVNULL,
@@ -228,10 +234,10 @@ def _request_transport(
     *, target: Path | None = None, spawn: bool = True
 ) -> client.RequestTransport:
     return client.RequestTransport(
-        socket_path=daemon_files.socket_path if target is None else (lambda: target),
+        socket_path=daemon_names.socket_path if target is None else (lambda: target),
         ensure_daemon=ensure_daemon if spawn else _ensure_connect_only,
         read_nonce=lambda path: daemon_files.read_metadata(path).nonce,
-        can_connect=daemon_files.can_connect,
+        can_connect=daemon_connect.can_connect,
         timeout_sec=client.client_timeout_sec,
         deadline_sec=client.client_deadline_sec,
         send_frame=client.send_embed_frame,
@@ -392,7 +398,7 @@ def probe_embedding(timeout_sec: float = PROBE_TIMEOUT_SEC) -> JsonObject:
             ) and client.can_connect_remote(remote)
             if live_busy or not _fallback_to_local_allowed(settings):
                 return _probe_result(started, ok=False, error=str(exc))
-    path = daemon_files.socket_path()
+    path = daemon_names.socket_path()
     try:
         nonce = daemon_files.read_metadata(path).nonce
     except Exception as exc:
@@ -415,7 +421,7 @@ def _unavailable_status(reason: str) -> JsonObject:
         "state": "unavailable",
         "available": False,
         "resident": False,
-        "device_policy": daemon_files.device_policy(),
+        "device_policy": daemon_names.device_policy(),
         "degraded_reason": None,
         "device": None,
         "error": reason,
@@ -460,7 +466,7 @@ def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject
         if client.can_connect_remote(remote):
             _REMOTE_COOLDOWN_UNTIL.pop(remote.url, None)
             status = _poll_status_to_terminal(
-                daemon_files.socket_path(create_dir=False),
+                daemon_names.socket_path(create_dir=False),
                 timeout_sec,
                 requester=partial(_call_remote, settings, remote, allow_fallback=False),
             )
@@ -470,7 +476,7 @@ def ensure_ready(timeout_sec: float, *, spawn: bool | None = None) -> JsonObject
         if not _fallback_to_local_allowed(settings):
             return _unavailable_status(f"remote embedding daemon at {remote.url} is unreachable")
     allow_spawn = not connect_only(settings) if spawn is None else spawn
-    target = daemon_files.socket_path()
+    target = daemon_names.socket_path()
     try:
         ensure_daemon(target) if allow_spawn else _ensure_connect_only(target)
     except DaemonUnavailableError as exc:
@@ -489,7 +495,7 @@ def _warn_on_policy_mismatch(status: JsonObject) -> None:
         return
     _warn_on_unload_mismatch(status)
     daemon_policy = status.get("device_policy")
-    requested = daemon_files.device_policy()
+    requested = daemon_names.device_policy()
     if isinstance(daemon_policy, str) and daemon_policy != requested:
         logger.warning(
             "embed daemon device policy %r differs from this client's requested %r; "
@@ -528,11 +534,11 @@ def _apply_remote_daemon_status(status: JsonObject) -> None:
 
 
 def daemon_status(path: Path | None = None) -> JsonObject:
-    target = path or daemon_files.socket_path(create_dir=False)
-    metadata_path = daemon_files.metadata_file_path(target)
-    socket_stat = daemon_files.lstat(target)
-    metadata_stat = daemon_files.lstat(metadata_path)
-    connectable = daemon_files.can_connect(target) if socket_stat is not None else False
+    target = path or daemon_names.socket_path(create_dir=False)
+    metadata_path = daemon_names.metadata_file_path(target)
+    socket_stat = daemon_ownership.lstat(target)
+    metadata_stat = daemon_ownership.lstat(metadata_path)
+    connectable = daemon_connect.can_connect(target) if socket_stat is not None else False
     status: JsonObject = {
         "socket": str(target),
         "metadata": str(metadata_path),
@@ -566,10 +572,10 @@ def daemon_status(path: Path | None = None) -> JsonObject:
     shutdown.reap_recorded_daemon(metadata.pid)
     if metadata.pid is None:
         return status
-    pid_alive = daemon_files.pid_is_alive(metadata.pid)
+    pid_alive = daemon_stale.pid_is_alive(metadata.pid)
     status["pid_alive"] = pid_alive
     if metadata.command is not None:
-        actual_command = daemon_files.process_command(metadata.pid)
+        actual_command = daemon_stale.process_command(metadata.pid)
         command_matches = actual_command == metadata.command
         status["command_matches"] = command_matches
         if binding_error is None:
@@ -602,8 +608,8 @@ def loader_status(path: Path | None = None, *, tighten_mode: bool = True) -> Jso
         if remote_status is not None:
             return remote_status
     try:
-        target = path or daemon_files.socket_path()
-        if not daemon_files.can_connect(target, tighten_mode=tighten_mode):
+        target = path or daemon_names.socket_path()
+        if not daemon_connect.can_connect(target, tighten_mode=tighten_mode):
             return _unavailable_status("embedding daemon socket is not connectable")
         metadata = daemon_files.read_metadata(target)
         binding_error = shutdown.metadata_binding_error(metadata, target)
@@ -644,7 +650,7 @@ def reap_recorded_daemon_if_any() -> None:
     if connect_only(load_search_settings()):
         return
     try:
-        pid = daemon_files.read_metadata(daemon_files.socket_path()).pid
+        pid = daemon_files.read_metadata(daemon_names.socket_path()).pid
     except Exception:
         return
     shutdown.reap_recorded_daemon(pid)
@@ -653,7 +659,7 @@ def reap_recorded_daemon_if_any() -> None:
 def _wait_for_socket(path: Path, timeout_sec: float) -> None:
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if daemon_files.can_connect(path):
+        if daemon_connect.can_connect(path):
             return
         search_budget.sleep(0.05)
     raise RuntimeError(f"embedding daemon did not start: {path}")

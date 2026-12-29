@@ -16,7 +16,13 @@ from agent_practice_docs.core.search_budget import (
     SearchDeadlineExceeded,
     use_search_budget,
 )
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import (
+    daemon_connect,
+    daemon_files,
+    daemon_framing,
+    daemon_names,
+    daemon_ownership,
+)
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -38,7 +44,7 @@ def test_interactive_budget_caps_a_silent_socket_read() -> None:
     started = time.monotonic()
     try:
         with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded):
-            daemon_files.read_line_limited(reader, max_bytes=1024, timeout_sec=0.2)
+            daemon_framing.read_line_limited(reader, max_bytes=1024, timeout_sec=0.2)
         assert time.monotonic() - started < 0.15
     finally:
         reader.close()
@@ -54,7 +60,7 @@ def test_interactive_cancellation_interrupts_a_silent_socket_read() -> None:
     timer.start()
     try:
         with use_search_budget(budget), pytest.raises(SearchDeadlineExceeded, match="cancel"):
-            daemon_files.read_line_limited(reader, max_bytes=1024, timeout_sec=30.0)
+            daemon_framing.read_line_limited(reader, max_bytes=1024, timeout_sec=30.0)
         assert time.monotonic() - started < 1.0
     finally:
         timer.cancel()
@@ -143,9 +149,9 @@ def test_interactive_budget_caps_daemon_startup_lock_wait(
 
     target = tmp_path / "daemon.sock"
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    monkeypatch.setattr(daemon_files, "can_connect", _never_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _never_can_connect)
     monkeypatch.setattr(subprocess, "Popen", _forbidden_call("spawn after budget expiry"))
-    with daemon_files.open_private_lock(target.with_suffix(".lock")) as held_lock:
+    with daemon_ownership.open_private_lock(target.with_suffix(".lock")) as held_lock:
         fcntl.flock(held_lock.fileno(), fcntl.LOCK_EX)
 
         def release() -> None:
@@ -182,7 +188,7 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    monkeypatch.setattr(daemon_files, "SERVER_BUSY_WAIT_SEC", 0.05)
+    monkeypatch.setattr(daemon_framing, "SERVER_BUSY_WAIT_SEC", 0.05)
     release = threading.Event()
 
     def blocking_load() -> bool:
@@ -218,7 +224,7 @@ def test_request_retries_busy_reply_until_loader_finishes(
     the loader finishes, rather than surfacing ``DaemonBusyError`` on the first busy reply.
     """
     path = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(daemon_files, "read_metadata", _secret_metadata_reader(path))
 
@@ -250,7 +256,7 @@ def test_request_raises_daemon_busy_error_after_deadline_with_elapsed_and_count(
     number of busy responses seen, once the query deadline is exceeded.
     """
     path = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     monkeypatch.setattr(control, "ensure_daemon", _no_ensure)
     monkeypatch.setattr(daemon_files, "read_metadata", _secret_metadata_reader(path))
     monkeypatch.setattr(embed_client, "EMBED_QUERY_DEADLINE_SEC", 0.05)
@@ -346,7 +352,7 @@ def test_embed_client_timeout_scales_above_flat_timeout_for_a_near_max_frame(
     — asserted on the computed value only, never by timing a real call.
     """
     del monkeypatch
-    frame_bytes = daemon_files.MAX_REQUEST_BYTES - 64
+    frame_bytes = daemon_framing.MAX_REQUEST_BYTES - 64
 
     budget = embed_client._embed_request_timeout_sec(frame_bytes)
 
@@ -366,10 +372,10 @@ def test_socket_path_differs_between_protocol_versions(
     """The protocol bump changes the socket digest so an old client never meets a new daemon."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
 
-    monkeypatch.setattr(daemon_files, "PROTOCOL_VERSION", "3")
-    path_v3 = daemon_files.socket_path()
-    monkeypatch.setattr(daemon_files, "PROTOCOL_VERSION", "4")
-    path_v4 = daemon_files.socket_path()
+    monkeypatch.setattr(daemon_names, "PROTOCOL_VERSION", "3")
+    path_v3 = daemon_names.socket_path()
+    monkeypatch.setattr(daemon_names, "PROTOCOL_VERSION", "4")
+    path_v4 = daemon_names.socket_path()
 
     assert path_v3 != path_v4
 

@@ -8,7 +8,13 @@ import signal
 import time
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import (
+    daemon_files,
+    daemon_framing,
+    daemon_names,
+    daemon_ownership,
+    daemon_stale,
+)
 from agent_practice_docs.semantic.daemon_client import client, versions
 from agent_practice_docs.semantic.settings import load_semantic_settings
 
@@ -16,7 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
 
 
 def _lifecycle_refusal(path: Path | None, flag: str, owner_hint: str) -> JsonObject | None:
@@ -49,7 +55,7 @@ def stop_daemon(
     refusal = _lifecycle_refusal(path, "stopped", "stop it in the owner")
     if refusal is not None:
         return refusal
-    target = path or daemon_files.socket_path()
+    target = path or daemon_names.socket_path()
     before = daemon_status(target)
     if before.get("connectable") is not True:
         return {
@@ -105,7 +111,7 @@ def stop_daemon(
             "status": before,
         }
     try:
-        ack = daemon_files.json_object(outcome.result)
+        ack = daemon_framing.json_object(outcome.result)
     except TypeError:
         ack = None
     if ack is None or ack.get("stopping") is not True:
@@ -162,7 +168,7 @@ def kill_daemon(
     refusal = _lifecycle_refusal(path, "killed", "kill it in the owner")
     if refusal is not None:
         return refusal
-    target = path or daemon_files.socket_path()
+    target = path or daemon_names.socket_path()
     before = daemon_status(target)
     try:
         metadata = daemon_files.read_metadata(target)
@@ -187,7 +193,7 @@ def kill_daemon(
             "reason": "daemon metadata is missing pid or command",
             "status": before,
         }
-    if not daemon_files.pid_is_alive(metadata.pid):
+    if not daemon_stale.pid_is_alive(metadata.pid):
         stale_cleanup_error = _cleanup_exited_daemon(target)
         cleaned = stale_cleanup_error is None
         stale_response: JsonObject = {
@@ -208,7 +214,7 @@ def kill_daemon(
             "reason": binding_error,
             "status": before,
         }
-    if not daemon_files.recorded_daemon_is_alive(metadata):
+    if not daemon_stale.recorded_daemon_is_alive(metadata):
         return {
             "ok": False,
             "killed": False,
@@ -256,10 +262,10 @@ def _wait_for_killed_daemon(
 
 def _cleanup_exited_daemon(target: Path) -> str | None:
     try:
-        if daemon_files.lstat(target) is None:
+        if daemon_ownership.lstat(target) is None:
             remove_stale_metadata_or_raise(target)
         else:
-            daemon_files.remove_stale_socket_or_raise(target)
+            daemon_stale.remove_stale_socket_or_raise(target)
     except Exception as exc:
         return str(exc)
     return None
@@ -309,34 +315,34 @@ def _metadata_signal_binding_error(metadata: daemon_files.DaemonMetadata, path: 
     binding_error = metadata_binding_error(metadata, path)
     if binding_error is not None:
         return binding_error
-    if metadata.pid is None or not daemon_files.proc_available():
+    if metadata.pid is None or not daemon_stale.proc_available():
         return None
-    command = daemon_files.process_command(metadata.pid)
+    command = daemon_stale.process_command(metadata.pid)
     if command is None or not versions.command_serves_socket(command, path):
         return f"recorded daemon pid {metadata.pid} is not an embedding daemon serving {path}"
     return None
 
 
 def remove_stale_metadata_or_raise(path: Path) -> None:
-    metadata_state = daemon_files.metadata_for_stale_cleanup(path)
+    metadata_state = daemon_stale.metadata_for_stale_cleanup(path)
     if metadata_state.unsafe_error is not None:
         raise metadata_state.unsafe_error
     metadata = metadata_state.metadata
-    if metadata is not None and daemon_files.recorded_daemon_is_alive(metadata):
+    if metadata is not None and daemon_stale.recorded_daemon_is_alive(metadata):
         raise RuntimeError(
             f"embedding daemon socket is missing but recorded daemon pid is still alive: {metadata.pid}"
         )
     if metadata_state.removable:
-        daemon_files.unlink_removable_metadata(path)
+        daemon_stale.unlink_removable_metadata(path)
 
 
 def _wait_for_path_absent(path: Path, timeout_sec: float) -> bool:
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        if daemon_files.lstat(path) is None:
+        if daemon_ownership.lstat(path) is None:
             return True
         time.sleep(0.02)
-    return daemon_files.lstat(path) is None
+    return daemon_ownership.lstat(path) is None
 
 
 def _wait_for_pid_exit(pid: int, timeout_sec: float) -> bool:
@@ -363,11 +369,11 @@ def _pid_has_exited(pid: int) -> bool:
                 return True
     if _pid_is_zombie(pid):
         return True
-    return not daemon_files.pid_is_alive(pid)
+    return not daemon_stale.pid_is_alive(pid)
 
 
 def _pid_is_zombie(pid: int) -> bool:
-    stat_path = daemon_files.PROC_ROOT / str(pid) / "stat"
+    stat_path = daemon_stale.PROC_ROOT / str(pid) / "stat"
     try:
         raw = stat_path.read_text(encoding="utf-8", errors="replace")
     except OSError:
@@ -383,6 +389,6 @@ def _pid_is_zombie(pid: int) -> bool:
     # A killed multithreaded process shows its leader as a zombie while its other threads are
     # still exiting and still hold its sockets open. It has exited only once the leader is alone.
     try:
-        return sum(1 for _ in (daemon_files.PROC_ROOT / str(pid) / "task").iterdir()) <= 1
+        return sum(1 for _ in (daemon_stale.PROC_ROOT / str(pid) / "task").iterdir()) <= 1
     except OSError:
         return True

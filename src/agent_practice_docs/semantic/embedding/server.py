@@ -14,7 +14,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypeIs, cast
 
 from agent_practice_docs.core import version
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import (
+    daemon_connect,
+    daemon_framing,
+    daemon_names,
+    daemon_ownership,
+    daemon_stale,
+)
 from agent_practice_docs.semantic.embedding import server_status
 from agent_practice_docs.semantic.embedding.server_status import (
     persist_semantic_error as _persist_semantic_error,
@@ -30,7 +36,7 @@ from agent_practice_docs.semantic.settings import DEFAULT_UNLOAD_SEC, load_seman
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +70,7 @@ class _ProductionEmbeddingProvider:
 
     @property
     def identity(self) -> ModelIdentity:
-        return daemon_files.production_identity()
+        return daemon_names.production_identity()
 
     def ensure_loaded(self) -> bool:
         return self._runtime.ensure_loaded()
@@ -197,7 +203,7 @@ def _start_loader(
 ) -> None:
     """Start the background model load (non-blocking, re-armable, idempotent while loading)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     global _loader_thread, _loader_state
     with _loader_lock:
         if _loader_thread is not None:
@@ -261,7 +267,7 @@ def _mark_unloaded(
 ) -> None:
     """Transition ready -> unloaded and re-arm the loader latch (caller holds ``_model_lock``)."""
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     global _loader_thread, _loader_state, _loader_error, _loader_degraded_reason
     global _last_embed_monotonic
     with _loader_lock:
@@ -307,7 +313,7 @@ def _busy_response(state: str) -> JsonObject:
         "ok": False,
         "busy": True,
         "state": state,
-        "retry_after_sec": daemon_files.SERVER_BUSY_WAIT_SEC,
+        "retry_after_sec": daemon_framing.SERVER_BUSY_WAIT_SEC,
     }
 
 
@@ -370,7 +376,7 @@ def _start_model_idle_budget() -> float:
 def _start_device_policy() -> str:
     """Resolve the device policy once and remember it as the value this daemon runs with."""
     global _active_device_policy
-    _active_device_policy = daemon_files.device_policy()
+    _active_device_policy = daemon_names.device_policy()
     return _active_device_policy
 
 
@@ -387,7 +393,7 @@ def _maybe_unload_idle_model(
     mid-call: the reaper blocks on the lock until the encode finishes, then re-evaluates idle.
     """
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     if idle_sec <= 0:
         return False
     state, _error = _loader_snapshot()
@@ -450,7 +456,7 @@ def _persist_status_file(
     provider: EmbeddingProvider | None = None,
 ) -> None:
     if _persist_files_enabled and not _status_shutdown.is_set():
-        active_configuration = configuration or daemon_files.default_configuration()
+        active_configuration = configuration or daemon_names.default_configuration()
         active_provider = provider or _ProductionEmbeddingProvider()
         server_status.persist_status_file(
             path,
@@ -534,18 +540,18 @@ def _cleanup_provider(
 def serve(
     path: Path,
     *,
-    idle_ttl_sec: float = daemon_files.DEFAULT_IDLE_TTL_SEC,
+    idle_ttl_sec: float = daemon_names.DEFAULT_IDLE_TTL_SEC,
     expected_nonce: str | None = None,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
 ) -> int:
     global _persist_files_enabled
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if active_provider.identity != active_configuration.identity:
         raise ValueError("embedding provider identity does not match daemon configuration")
-    daemon_files.prepare_runtime_dir(path.parent)
-    daemon_files.remove_stale_socket_or_raise(path)
+    daemon_ownership.prepare_runtime_dir(path.parent)
+    daemon_stale.remove_stale_socket_or_raise(path)
     _status_shutdown.clear()
     _persist_files_enabled = True
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -598,7 +604,7 @@ def serve(
         server.close()
         if path.exists():
             path.unlink()
-        status_file = daemon_files.status_file_path(path, configuration=active_configuration)
+        status_file = daemon_names.status_file_path(path, configuration=active_configuration)
         try:
             status_file.unlink()
         except FileNotFoundError:
@@ -622,7 +628,7 @@ def serve_tcp(
     token = expected_nonce.strip()
     if not token:
         raise ValueError("TCP/HTTP listen mode requires a non-empty authentication token")
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     active_provider = provider or _ProductionEmbeddingProvider()
     if active_provider.identity != active_configuration.identity:
         raise ValueError("embedding provider identity does not match daemon configuration")
@@ -633,7 +639,7 @@ def serve_tcp(
     reaper: threading.Thread | None = None
     try:
         _persist_files_enabled = False
-        server = daemon_files.bind_tcp_socket(host, port)
+        server = daemon_connect.bind_tcp_socket(host, port)
         reaper_stop, reaper = _start_reaper(active_provider, active_configuration, None)
         if on_bound is not None:
             host_bound, port_bound = server.getsockname()[:2]
@@ -672,7 +678,7 @@ def main() -> int:
     if args.command != "serve":
         return 2
     token = (
-        daemon_files.read_token_file(cast("Path", args.token_file))
+        daemon_connect.read_token_file(cast("Path", args.token_file))
         if args.token_file is not None
         else cast("str | None", args.nonce)
     )
@@ -680,17 +686,17 @@ def main() -> int:
         if token is None:
             env_file = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_TOKEN_FILE", "").strip()
             token = os.environ.get("AGENT_PRACTICE_DOCS_EMBED_TOKEN", "").strip() or (
-                daemon_files.read_token_file(Path(env_file).expanduser()) if env_file else None
+                daemon_connect.read_token_file(Path(env_file).expanduser()) if env_file else None
             )
         if not token:
             parser.error(
                 "--listen requires --token-file, --nonce, or AGENT_PRACTICE_DOCS_EMBED_TOKEN[_FILE]"
             )
-        host, port = daemon_files.parse_listen_address(cast("str", args.listen))
+        host, port = daemon_connect.parse_listen_address(cast("str", args.listen))
         ttl = float("inf") if args.idle_ttl_sec is None else cast("float", args.idle_ttl_sec)
         return serve_tcp(host, port, idle_ttl_sec=ttl, expected_nonce=token)
     ttl = (
-        daemon_files.idle_ttl_sec()
+        daemon_names.idle_ttl_sec()
         if args.idle_ttl_sec is None
         else cast("float", args.idle_ttl_sec)
     )
@@ -711,7 +717,7 @@ def _send_http_response(conn: socket.socket, status: str, response: JsonObject) 
 def _serve_http_connection(
     conn: socket.socket,
     request_line: bytes,
-    reader: daemon_files.FrameReader,
+    reader: daemon_framing.FrameReader,
     *,
     expected_nonce: str | None,
     provider: EmbeddingProvider,
@@ -729,9 +735,9 @@ def _serve_http_connection(
         # Put back the request line's end, so a request without headers still ends in a blank line.
         reader.pending[:0] = b"\r\n"
         header_block = reader.until(
-            b"\r\n\r\n", max_bytes=daemon_files.MAX_HTTP_HEADER_BYTES, require_marker=True
+            b"\r\n\r\n", max_bytes=daemon_framing.MAX_HTTP_HEADER_BYTES, require_marker=True
         )
-        headers = daemon_files.parse_http_headers(header_block)
+        headers = daemon_framing.parse_http_headers(header_block)
         auth = headers.get("authorization", "")
         bearer = auth[7:].strip() if auth.lower().startswith("bearer ") else None
         if method == "GET":
@@ -740,15 +746,15 @@ def _serve_http_connection(
             request: JsonObject = {"op": "status"}
         elif method == "POST":
             length = int(headers.get("content-length", "0"))
-            if not (0 <= length <= daemon_files.MAX_REQUEST_BYTES):
+            if not (0 <= length <= daemon_framing.MAX_REQUEST_BYTES):
                 return _fail("413 Payload Too Large", "request too large")
             body = reader.exactly(length)
-            request = daemon_files.json_object(json.loads(body.decode("utf-8")))
+            request = daemon_framing.json_object(json.loads(body.decode("utf-8")))
         else:
             return _fail("405 Method Not Allowed", f"unsupported {method}")
         if request.get("op") == "shutdown":
             raise PermissionError("shutdown is not permitted over remote transport")
-        daemon_files.verify_token(
+        daemon_connect.verify_token(
             bearer if bearer is not None else request.get("nonce"), expected_nonce
         )
         response = _handle_request(request, provider, configuration, None)
@@ -772,13 +778,13 @@ def _dispatch_json_line(
     tcp: bool,
 ) -> tuple[JsonObject, bool, bool]:
     try:
-        request = daemon_files.json_object(json.loads(line.decode("utf-8")))
+        request = daemon_framing.json_object(json.loads(line.decode("utf-8")))
         if request.get("op") == "shutdown":
             if tcp:
                 raise PermissionError("shutdown is not permitted over remote transport")
             if expected_nonce is None:
                 raise PermissionError("embedding daemon shutdown requires nonce")
-        daemon_files.verify_token(request.get("nonce"), expected_nonce)
+        daemon_connect.verify_token(request.get("nonce"), expected_nonce)
         response = _handle_request(request, provider, configuration, path)
     except PermissionError as exc:
         return {"ok": False, "error": str(exc)}, False, False
@@ -798,11 +804,11 @@ def _serve_connection(
     tcp: bool = False,
 ) -> bool | str:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     try:
         if tcp:
-            reader = daemon_files.FrameReader(conn, time.monotonic() + SERVER_READ_TIMEOUT_SEC)
-            line = reader.until(b"\n", max_bytes=daemon_files.MAX_REQUEST_BYTES)
+            reader = daemon_framing.FrameReader(conn, time.monotonic() + SERVER_READ_TIMEOUT_SEC)
+            line = reader.until(b"\n", max_bytes=daemon_framing.MAX_REQUEST_BYTES)
             if re.match(rb"^[A-Z]+ \S+ HTTP/\d", line):
                 return _serve_http_connection(
                     conn,
@@ -813,12 +819,12 @@ def _serve_connection(
                     configuration=active_configuration,
                 )
         else:
-            daemon_files.verify_peer_uid(conn)
-            line = daemon_files.read_line_limited(
+            daemon_connect.verify_peer_uid(conn)
+            line = daemon_framing.read_line_limited(
                 conn,
-                max_bytes=daemon_files.MAX_REQUEST_BYTES,
+                max_bytes=daemon_framing.MAX_REQUEST_BYTES,
                 timeout_sec=SERVER_READ_TIMEOUT_SEC,
-                discard_after_limit=daemon_files.MAX_REQUEST_BYTES,
+                discard_after_limit=daemon_framing.MAX_REQUEST_BYTES,
             )
     except TimeoutError:
         return False
@@ -852,7 +858,7 @@ def _handle_request(
     path: Path | None = None,
 ) -> JsonObject:
     active_provider = provider or _ProductionEmbeddingProvider()
-    active_configuration = configuration or daemon_files.default_configuration()
+    active_configuration = configuration or daemon_names.default_configuration()
     op = message.get("op")
     if op == "status":
         # Pure read: report explicit loader state WITHOUT loading the model or re-arming the
@@ -874,7 +880,7 @@ def _handle_request(
         # client's own timeout, and the one-shared-model invariant (never encode without
         # _model_lock) still holds — _model_ready_for_encode only yields None WITH the lock held.
         with _model_ready_for_encode(
-            daemon_files.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
+            daemon_framing.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)
@@ -892,7 +898,7 @@ def _handle_request(
                 raise TypeError("embed_documents texts must be a string list")
             texts.append(item)
         with _model_ready_for_encode(
-            daemon_files.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
+            daemon_framing.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)
@@ -913,7 +919,7 @@ def _handle_request(
                 raise TypeError("rerank requires a query string and document string list")
             documents.append(document)
         with _model_ready_for_encode(
-            daemon_files.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
+            daemon_framing.SERVER_BUSY_WAIT_SEC, active_provider, active_configuration, path
         ) as busy_state:
             if busy_state is not None:
                 return _busy_response(busy_state)

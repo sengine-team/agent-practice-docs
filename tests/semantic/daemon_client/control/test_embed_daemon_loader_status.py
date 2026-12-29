@@ -11,7 +11,12 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import (
+    daemon_connect,
+    daemon_files,
+    daemon_names,
+    daemon_stale,
+)
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -33,7 +38,7 @@ def _guard_daemon_side_effects(monkeypatch: pytest.MonkeyPatch, *names: str) -> 
         owner = next(
             (
                 module
-                for module in (daemon_files, embed_client, control, shutdown)
+                for module in (daemon_stale, embed_client, control, shutdown)
                 if hasattr(module, name)
             ),
             daemon,
@@ -145,7 +150,7 @@ def test_loader_status_returns_daemon_response_unchanged(
         captured.append((request_path, message, nonce))
         return _ok(response)
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -164,7 +169,7 @@ def test_loader_status_unreadable_metadata_reports_unavailable(
     def fake_read_metadata(_path: Path) -> daemon_files.DaemonMetadata:
         raise PermissionError("embedding daemon metadata is not owned by this user")
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
@@ -183,7 +188,7 @@ def test_loader_status_missing_nonce_reports_unavailable(
     def fake_read_metadata(_path: Path) -> daemon_files.DaemonMetadata:
         return metadata
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
@@ -199,7 +204,7 @@ def test_loader_status_empty_nonce_metadata_reports_unavailable(
     path = tmp_path / "loader-empty-nonce.sock"
     daemon_files.write_metadata(path, nonce="", pid=None, command=None)
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
     result = control.loader_status(path)
@@ -214,9 +219,9 @@ def test_loader_status_metadata_bound_to_another_socket_reports_unavailable(
     path = tmp_path / "loader-target.sock"
     other_path = tmp_path / "loader-other.sock"
     daemon_files.write_metadata(other_path, nonce="secret", pid=None, command=None)
-    daemon_files.metadata_file_path(other_path).replace(daemon_files.metadata_file_path(path))
+    daemon_names.metadata_file_path(other_path).replace(daemon_names.metadata_file_path(path))
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS, "request_once")
 
     result = control.loader_status(path)
@@ -235,14 +240,14 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     (checked elsewhere) should.
     """
     path = tmp_path / "loader-source.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/daemon.py",
             }
@@ -270,7 +275,7 @@ def test_loader_status_metadata_source_mismatch_is_not_a_binding_error(
     ) -> embed_client._RequestOutcome:
         return _ok(response)
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
 
@@ -299,7 +304,7 @@ def test_loader_status_socket_request_failure_reports_unavailable_without_retry(
         calls.append(request_path)
         raise ConnectionResetError("connection reset by peer")
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -329,7 +334,7 @@ def test_loader_status_malformed_response_envelope_reports_unavailable(
     ) -> object | None:
         raise json.JSONDecodeError("bad envelope", "{", 0)
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -359,7 +364,7 @@ def test_loader_status_non_dict_reply_reports_unavailable(
     ) -> embed_client._RequestOutcome:
         return _ok(reply)
 
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)
@@ -374,7 +379,7 @@ def test_loader_status_leaves_stale_socket_and_metadata_untouched(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "loader-stale.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     _bound_stale_socket(path)
     path.chmod(0o600)
     daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
@@ -443,8 +448,8 @@ def test_loader_status_uses_socket_path_default_when_no_path_given(
         captured.append(request_path)
         return _ok(response)
 
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
     monkeypatch.setattr(daemon_files, "read_metadata", fake_read_metadata)
     monkeypatch.setattr(embed_client, "request_once", fake_request_once)
     _guard_daemon_side_effects(monkeypatch, *_LOADER_SIDE_EFFECT_GUARDS)

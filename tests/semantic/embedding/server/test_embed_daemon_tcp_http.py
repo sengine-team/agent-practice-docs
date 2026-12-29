@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
 from agent_practice_docs.semantic.settings import RemoteEndpoint
@@ -27,7 +27,7 @@ class _StubProvider:
 
     @property
     def identity(self) -> ModelIdentity:
-        return daemon_files.production_identity()
+        return daemon_names.production_identity()
 
     def ensure_loaded(self) -> bool:
         self.loaded = True

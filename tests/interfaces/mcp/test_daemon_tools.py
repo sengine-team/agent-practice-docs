@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.semantic import daemon_names
 from tests.conftest import json_object
 from tests.interfaces.mcp.server_support import (
     mcp_object as _mcp_object,
@@ -251,7 +252,6 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     import asyncio
 
     from agent_practice_docs.interfaces.mcp import build_server
-    from agent_practice_docs.semantic import daemon_files
     from agent_practice_docs.semantic.daemon_client import control
     from agent_practice_docs.semantic.embedding import embed
     from agent_practice_docs.semantic.embedding import server as daemon
@@ -268,7 +268,7 @@ def test_registered_mcp_status_configuration_ignores_runtime_health(
     def forbidden(*args: object, **kwargs: object) -> object:
         raise AssertionError("status must not probe or load semantic runtime state")
 
-    monkeypatch.setattr(daemon_files, "read_semantic_error", lambda: marker_error)
+    monkeypatch.setattr(daemon_names, "read_semantic_error", lambda: marker_error)
     monkeypatch.setattr(control, "daemon_status", forbidden)
     monkeypatch.setattr(control, "loader_status", forbidden)
     monkeypatch.setattr(control, "ensure_ready", forbidden)

@@ -12,13 +12,13 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_files, daemon_names
 
 if TYPE_CHECKING:
     import threading
     from collections.abc import Callable
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
     from agent_practice_docs.semantic.provider import DaemonConfiguration
 
 logger = logging.getLogger("agent_practice_docs.semantic.embedding.server")
@@ -33,11 +33,11 @@ def persist_semantic_error(
     """Persist (or clear) the daemon's last semantic error for lightweight, no-torch reads."""
     try:
         target = path or (
-            daemon_files.socket_path()
+            daemon_names.socket_path()
             if configuration is None
-            else daemon_files.socket_path_for_configuration(configuration)
+            else daemon_names.socket_path_for_configuration(configuration)
         )
-        marker = daemon_files.semantic_error_path(target)
+        marker = daemon_names.semantic_error_path(target)
     except OSError:
         return
     if error is None:
@@ -87,11 +87,11 @@ def persist_status_file(
 ) -> None:
     """Atomically replace the status file. Log observer-file errors at debug level."""
     try:
-        socket_target = path or daemon_files.socket_path_for_configuration(configuration)
+        socket_target = path or daemon_names.socket_path_for_configuration(configuration)
     except OSError as exc:  # pragma: no cover - defensive; socket_path rarely raises
         logger.debug("embed daemon: could not resolve status file path: %s", exc)
         return
-    status_path = daemon_files.status_file_path(socket_target, configuration=configuration)
+    status_path = daemon_names.status_file_path(socket_target, configuration=configuration)
     tmp_name: str | None = None
     try:
         data = (

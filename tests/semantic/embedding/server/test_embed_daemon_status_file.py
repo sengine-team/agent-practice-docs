@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from agent_practice_docs.core import version
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_files, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
 
@@ -66,7 +66,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     monkeypatch.setattr(embed, "last_degraded_reason", lambda: None, raising=False)
     monkeypatch.setattr(embed, "last_semantic_error", lambda: "unavailable")
 
-    status_path = daemon_files.status_file_path()
+    status_path = daemon_names.status_file_path()
 
     def read_body() -> dict[str, object]:
         return cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
@@ -95,9 +95,9 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert idle["schema_version"] == 1
     # The daemon reports its own release so a client can tell it runs older code.
     assert idle["version"] == version.__version__
-    assert idle["protocol"] == daemon_files.PROTOCOL_VERSION
+    assert idle["protocol"] == daemon_names.PROTOCOL_VERSION
     assert idle["pid"] == os.getpid()
-    assert idle["socket"] == str(daemon_files.socket_path())
+    assert idle["socket"] == str(daemon_names.socket_path())
     assert isinstance(idle["written_at"], float)
     assert isinstance(idle["written_at_iso"], str)
 
@@ -131,7 +131,7 @@ def test_status_file_is_atomic_and_private(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
 
     daemon._persist_status_file()
-    status_path = daemon_files.status_file_path()
+    status_path = daemon_names.status_file_path()
     assert stat.S_IMODE(status_path.stat().st_mode) == 0o600
 
     stop = threading.Event()
@@ -188,7 +188,7 @@ def _drive_heartbeat_advance(
         daemon=True,
     )
     thread.start()
-    status_path = daemon_files.status_file_path(path)
+    status_path = daemon_names.status_file_path(path)
     try:
         deadline = time.monotonic() + 2.0
         while not status_path.exists():
@@ -252,7 +252,7 @@ def test_heartbeat_is_not_stalled_by_model_lock(
         daemon=True,
     )
     thread.start()
-    status_path = daemon_files.status_file_path(path)
+    status_path = daemon_names.status_file_path(path)
     try:
         deadline = time.monotonic() + 2.0
         while not status_path.exists():
@@ -291,7 +291,7 @@ def test_status_file_goes_stale_when_writes_stop(
 
     # A daemon that wrote once and then died: the file is frozen at its last written_at.
     daemon._persist_status_file()
-    status_path = daemon_files.status_file_path()
+    status_path = daemon_names.status_file_path()
     body = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
     written_at = body["written_at"]
     assert isinstance(written_at, float)
@@ -314,7 +314,7 @@ def test_clean_shutdown_unlinks_status_file(
         daemon=True,
     )
     thread.start()
-    status_path = daemon_files.status_file_path(path)
+    status_path = daemon_names.status_file_path(path)
     deadline = time.monotonic() + 2.0
     while not status_path.exists():
         assert time.monotonic() < deadline, "status file never appeared"
@@ -335,7 +335,7 @@ def test_status_file_not_resurrected_after_shutdown(
     serve() has begun shutdown — the _status_shutdown latch suppresses late writes (regression)."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     daemon._persist_status_file()
-    status_path = daemon_files.status_file_path()
+    status_path = daemon_names.status_file_path()
     assert status_path.exists()
 
     # Teardown begins exactly as serve()'s finally does: latch first, then unlink.

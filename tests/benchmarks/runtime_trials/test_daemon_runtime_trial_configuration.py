@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 from scripts.benchmarks import daemon_runtime_trial
 from tests.benchmarks.runtime_trials.daemon_runtime_trial_support import make_configuration
 
@@ -38,9 +38,9 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     assert command[command.index("--context-size") + 1] == "32768"
     assert command[command.index("--operation") + 1] == "embedding"
     assert command[command.index("--pooling") + 1] == "last"
-    assert daemon_files.socket_path(daemon_configuration) != daemon_files.socket_path()
+    assert daemon_names.socket_path(daemon_configuration) != daemon_names.socket_path()
     other_context_configuration = make_configuration(tmp_path, context_size=16384)
-    assert daemon_files.socket_path(daemon_configuration) != daemon_files.socket_path(
+    assert daemon_names.socket_path(daemon_configuration) != daemon_names.socket_path(
         other_context_configuration.daemon_configuration()
     )
 

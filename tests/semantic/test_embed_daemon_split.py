@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 
 TESTS_DIR = Path(__file__).parents[1]
 SOURCE_DIR = TESTS_DIR.parent / "src" / "agent_practice_docs"
@@ -58,7 +58,7 @@ def test_client_modules_do_not_import_the_server(module: str) -> None:
 
 
 def test_spawn_command_names_semantic_daemon(tmp_path: Path) -> None:
-    command = daemon_files.default_configuration().command_builder(
+    command = daemon_names.default_configuration().command_builder(
         tmp_path / "embed.sock", 60.0, "nonce"
     )
     assert " ".join(command[1:]).startswith("-m agent_practice_docs.semantic.daemon serve --socket")

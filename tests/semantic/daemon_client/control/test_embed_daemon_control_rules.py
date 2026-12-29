@@ -18,7 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_names, daemon_stale
 from agent_practice_docs.semantic import settings as semantic_settings
 from agent_practice_docs.semantic.daemon_client import client, control
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -125,7 +125,7 @@ def test_connect_only_request_failure_is_not_called_a_failed_start(
     settings = _write_settings(monkeypatch, tmp_path, '[semantic]\nstart = "never"\n')
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "sockets"))
     _forbid_spawn(monkeypatch)
-    target = daemon_files.socket_path()
+    target = daemon_names.socket_path()
     expected = (
         f'no shared embedding daemon at {target}; this client only connects (start = "never"). '
         f'Start the daemon\'s owner, or set start = "auto" or mode = "lexical" in {settings}'
@@ -204,7 +204,7 @@ def _start_real_daemon(path: Path, nonce: str) -> subprocess.Popen[bytes]:
         stderr=subprocess.DEVNULL,
     )
     deadline = time.monotonic() + 20
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         if process.poll() is not None or time.monotonic() > deadline:
             process.kill()
             raise AssertionError("test daemon did not start")
@@ -216,14 +216,14 @@ def _write_foreign_metadata(
     path: Path, *, nonce: str, pid: int | None, command: list[str] | None
 ) -> None:
     """Write metadata as another install would: its own executable and source path."""
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": command,
                 "nonce": nonce,
                 "pid": pid,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": _OTHER_INSTALL_SOURCE,
             }
@@ -248,7 +248,7 @@ def test_stop_accepts_a_daemon_started_by_another_install(
     path = tmp_path / "d.sock"
     process = _start_real_daemon(path, "secret")
     try:
-        command = daemon_files.process_command(process.pid)
+        command = daemon_stale.process_command(process.pid)
         assert command is not None
         recorded = ["/opt/install-a/bin/python", *command[1:]]
         _write_foreign_metadata(path, nonce="secret", pid=process.pid, command=recorded)
@@ -258,7 +258,7 @@ def test_stop_accepts_a_daemon_started_by_another_install(
         assert result["ok"] is True, result
         assert result["stopped"] is True
         assert not path.exists()
-        assert not daemon_files.metadata_file_path(path).exists()
+        assert not daemon_names.metadata_file_path(path).exists()
     finally:
         _stop_process(process)
 
@@ -269,7 +269,7 @@ def _serve_in_thread(path: Path, nonce: str) -> threading.Thread:
     )
     thread.start()
     deadline = time.monotonic() + 2
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
     return thread
@@ -279,7 +279,7 @@ def _shutdown_thread(thread: threading.Thread, path: Path, nonce: str) -> None:
     if thread.is_alive() and path.exists():
         client.request_once(path, {"op": "shutdown"}, nonce=nonce, timeout_sec=1.0)
     thread.join(timeout=2)
-    daemon_files.metadata_file_path(path).unlink(missing_ok=True)
+    daemon_names.metadata_file_path(path).unlink(missing_ok=True)
 
 
 def test_stop_refuses_a_recorded_pid_that_is_not_the_daemon(tmp_path: Path) -> None:
@@ -323,8 +323,8 @@ def test_kill_refuses_a_daemon_serving_another_socket(
     def serving_other(_pid: int) -> list[str]:
         return other_command
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", alive)
-    monkeypatch.setattr(daemon_files, "process_command", serving_other)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", alive)
+    monkeypatch.setattr(daemon_stale, "process_command", serving_other)
     monkeypatch.setattr(control.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -340,7 +340,7 @@ def test_kill_accepts_a_daemon_started_by_another_install(
     path = tmp_path / "k.sock"
     process = _start_real_daemon(path, "secret")
     try:
-        command = daemon_files.process_command(process.pid)
+        command = daemon_stale.process_command(process.pid)
         assert command is not None
         _write_foreign_metadata(path, nonce="secret", pid=process.pid, command=command)
 
@@ -360,7 +360,7 @@ def test_stop_falls_back_to_metadata_checks_without_proc(
     """Without /proc the command line cannot be read; the socket and nonce checks still apply."""
     path = tmp_path / "noproc.sock"
     thread = _serve_in_thread(path, "secret")
-    monkeypatch.setattr(daemon_files, "proc_available", lambda: False)
+    monkeypatch.setattr(daemon_stale, "proc_available", lambda: False)
     try:
         _write_foreign_metadata(path, nonce="secret", pid=None, command=None)
 
@@ -428,10 +428,10 @@ def test_stop_with_socket_targets_that_daemon(tmp_path: Path) -> None:
     path = tmp_path / "listed.sock"
     process = _start_real_daemon(path, "secret")
     try:
-        command = daemon_files.process_command(process.pid)
+        command = daemon_stale.process_command(process.pid)
         assert command is not None
         _write_foreign_metadata(path, nonce="secret", pid=process.pid, command=command)
-        assert daemon_files.socket_path(create_dir=False) != path
+        assert daemon_names.socket_path(create_dir=False) != path
 
         result = runner.invoke(app, ["embed-daemon", "stop", "--socket", str(path)])
 
@@ -466,12 +466,12 @@ def _pretend_legacy(
 ) -> None:
     """Make the running daemon's /proc command line read as the 0.14.1 module's."""
     legacy = _legacy_command(path)
-    real = daemon_files.process_command
+    real = daemon_stale.process_command
 
     def command_for(pid: int) -> list[str] | None:
         return legacy if pid == process.pid else real(pid)
 
-    monkeypatch.setattr(daemon_files, "process_command", command_for)
+    monkeypatch.setattr(daemon_stale, "process_command", command_for)
     _write_foreign_metadata(path, nonce=nonce, pid=process.pid, command=legacy)
 
 

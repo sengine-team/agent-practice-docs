@@ -9,14 +9,14 @@ from __future__ import annotations
 import os
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_names
 from agent_practice_docs.semantic.daemon_client import control, versions
 from agent_practice_docs.semantic.settings import format_duration, load_semantic_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
     from agent_practice_docs.semantic.settings import SemanticSettings, Setting
 
 
@@ -32,7 +32,7 @@ def _from_setting[T](setting: Setting[T], value: object | None = None) -> JsonOb
 
 def _other_daemons(active: Path) -> list[JsonObject]:
     """Return daemons on other sockets in the socket directory that answer a status request."""
-    directory = daemon_files.socket_dir_location()
+    directory = daemon_names.socket_dir_location()
     try:
         names = sorted(
             entry.name for entry in os.scandir(directory) if entry.name.startswith("embed-")
@@ -71,7 +71,7 @@ def _mode_warnings(settings: SemanticSettings) -> list[str]:
     if (
         settings.mode.value == "shared"
         and settings.remote_endpoint.value is None
-        and not daemon_files.daemon_ipc_supported()
+        and not daemon_connect.daemon_ipc_supported()
     ):
         warnings.append(
             "shared mode cannot work on this platform: it has no Unix socket peer credentials "
@@ -154,7 +154,7 @@ def settings_report() -> JsonObject:
     settings = load_semantic_settings()
     endpoint, remote = settings.endpoint, settings.remote_endpoint.value
     target = (
-        endpoint.value if endpoint.value is not None else daemon_files.socket_path(create_dir=False)
+        endpoint.value if endpoint.value is not None else daemon_names.socket_path(create_dir=False)
     )
     status = control.loader_status(None if remote is not None else target, tighten_mode=False)
     reachable = status.get("state") != "unavailable"

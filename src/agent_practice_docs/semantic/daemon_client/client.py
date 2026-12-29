@@ -12,14 +12,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypeIs
 
 from agent_practice_docs.core import search_budget
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_framing
 from agent_practice_docs.semantic.settings import document_batch_limit
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
     from pathlib import Path
 
-    from agent_practice_docs.semantic.daemon_files import JsonObject
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
     from agent_practice_docs.semantic.settings import RemoteEndpoint, SemanticSettings
 
 logger = logging.getLogger(__name__)
@@ -321,7 +321,7 @@ def client_timeout_sec(op: str, message: JsonObject, *, nonce: str | None) -> fl
 
 
 def _busy_retry_sleep_sec(attempt: int, retry_after_sec: float | None) -> float:
-    base = retry_after_sec if retry_after_sec is not None else daemon_files.SERVER_BUSY_WAIT_SEC
+    base = retry_after_sec if retry_after_sec is not None else daemon_framing.SERVER_BUSY_WAIT_SEC
     backoff = min(base * (2 ** (attempt - 1)), BUSY_RETRY_MAX_SLEEP_SEC)
     return backoff + backoff * random.uniform(0.0, 0.5)
 
@@ -415,21 +415,21 @@ def document_request_batches(
         encoded_text_size = len(json.dumps(text).encode("utf-8"))
         separator_size = list_separator_size if current_batch else 0
         candidate_size = batch_size + separator_size + encoded_text_size
-        if candidate_size > daemon_files.MAX_REQUEST_BYTES:
+        if candidate_size > daemon_framing.MAX_REQUEST_BYTES:
             if not current_batch:
                 raise DaemonRequestTooLargeError(
                     f"embedding daemon document at index {index} needs {candidate_size} bytes; "
-                    f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
+                    f"maximum request is {daemon_framing.MAX_REQUEST_BYTES} bytes"
                 )
             message: JsonObject = {"op": "embed_documents", "texts": current_batch}
-            if len(_encode_request(message, nonce=nonce)) > daemon_files.MAX_REQUEST_BYTES:
+            if len(_encode_request(message, nonce=nonce)) > daemon_framing.MAX_REQUEST_BYTES:
                 raise RuntimeError("embedding daemon document batch exceeds request bound")
             batches.append(current_batch)
             singleton_size = empty_frame_size + encoded_text_size
-            if singleton_size > daemon_files.MAX_REQUEST_BYTES:
+            if singleton_size > daemon_framing.MAX_REQUEST_BYTES:
                 raise DaemonRequestTooLargeError(
                     f"embedding daemon document at index {index} needs {singleton_size} bytes; "
-                    f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
+                    f"maximum request is {daemon_framing.MAX_REQUEST_BYTES} bytes"
                 )
             current_batch = [text]
             batch_size = singleton_size
@@ -439,7 +439,7 @@ def document_request_batches(
 
     if current_batch:
         message = {"op": "embed_documents", "texts": current_batch}
-        if len(_encode_request(message, nonce=nonce)) > daemon_files.MAX_REQUEST_BYTES:
+        if len(_encode_request(message, nonce=nonce)) > daemon_framing.MAX_REQUEST_BYTES:
             raise RuntimeError("embedding daemon document batch exceeds request bound")
         batches.append(current_batch)
     return batches
@@ -450,7 +450,7 @@ def _parse_outcome(line: bytes) -> _RequestOutcome:
         return _RequestOutcome(
             ok=False, error="embedding daemon closed the connection without a response"
         )
-    response = daemon_files.json_object(json.loads(line.decode("utf-8")))
+    response = daemon_framing.json_object(json.loads(line.decode("utf-8")))
     if response.get("ok") is True:
         return _RequestOutcome(ok=True, result=response.get("result"))
     if response.get("busy") is True:
@@ -458,7 +458,7 @@ def _parse_outcome(line: bytes) -> _RequestOutcome:
         retry_after_sec = (
             float(raw_retry_after)
             if isinstance(raw_retry_after, int | float)
-            else daemon_files.SERVER_BUSY_WAIT_SEC
+            else daemon_framing.SERVER_BUSY_WAIT_SEC
         )
         return _RequestOutcome(
             ok=False,
@@ -477,7 +477,7 @@ def read_remote_token(settings: SemanticSettings) -> str | None:
     if settings.token.value is not None:
         return settings.token.value
     return (
-        daemon_files.read_token_file(settings.token_file.value)
+        daemon_connect.read_token_file(settings.token_file.value)
         if settings.token_file.value is not None
         else None
     )
@@ -485,15 +485,15 @@ def read_remote_token(settings: SemanticSettings) -> str | None:
 
 def can_connect_remote(endpoint: RemoteEndpoint, *, timeout_sec: float | None = None) -> bool:
     timeout = remote_connect_timeout_sec() if timeout_sec is None else timeout_sec
-    return daemon_files.can_connect_remote(endpoint.host, endpoint.port, timeout_sec=timeout)
+    return daemon_connect.can_connect_remote(endpoint.host, endpoint.port, timeout_sec=timeout)
 
 
 def _encode_checked(message: JsonObject, *, nonce: str | None) -> bytes:
     outbound = _encode_request(message, nonce=nonce)
-    if len(outbound) > daemon_files.MAX_REQUEST_BYTES:
+    if len(outbound) > daemon_framing.MAX_REQUEST_BYTES:
         raise DaemonRequestTooLargeError(
             f"embedding daemon request needs {len(outbound)} bytes; "
-            f"maximum request is {daemon_files.MAX_REQUEST_BYTES} bytes"
+            f"maximum request is {daemon_framing.MAX_REQUEST_BYTES} bytes"
         )
     return outbound
 
@@ -523,7 +523,7 @@ def request_once_remote(
         req_timeout = search_budget.remaining_timeout(timeout_sec)
         conn.settimeout(req_timeout)
         if endpoint.scheme == "http":
-            raw = daemon_files.exchange_http_json(
+            raw = daemon_framing.exchange_http_json(
                 conn,
                 endpoint,
                 outbound,
@@ -532,8 +532,8 @@ def request_once_remote(
             )
         else:
             conn.sendall(outbound)
-            raw = daemon_files.read_line_limited(
-                conn, max_bytes=daemon_files.MAX_RESPONSE_BYTES, timeout_sec=req_timeout
+            raw = daemon_framing.read_line_limited(
+                conn, max_bytes=daemon_framing.MAX_RESPONSE_BYTES, timeout_sec=req_timeout
             )
     except TimeoutError:
         search_budget.check()
@@ -558,12 +558,12 @@ def request_once(
     try:
         client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.connect(str(path))
-        daemon_files.verify_peer_uid(client)
+        daemon_connect.verify_peer_uid(client)
         client.settimeout(search_budget.remaining_timeout(timeout_sec))
         client.sendall(outbound)
-        line = daemon_files.read_line_limited(
+        line = daemon_framing.read_line_limited(
             client,
-            max_bytes=daemon_files.MAX_RESPONSE_BYTES,
+            max_bytes=daemon_framing.MAX_RESPONSE_BYTES,
             timeout_sec=search_budget.remaining_timeout(timeout_sec),
         )
     except TimeoutError:

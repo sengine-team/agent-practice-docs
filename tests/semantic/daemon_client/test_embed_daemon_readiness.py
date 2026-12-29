@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 
@@ -150,7 +150,7 @@ def test_connect_only_ensure_daemon_never_spawns(
         control.ensure_daemon(path)
 
     assert not path.exists()
-    assert not daemon_files.metadata_file_path(path).exists()
+    assert not daemon_names.metadata_file_path(path).exists()
 
 
 def test_connect_wait_picks_up_socket_appearing_mid_wait(
@@ -209,7 +209,7 @@ def test_ensure_ready_spawn_true_returns_ready(
 ) -> None:
     """ensure_ready(spawn=True) kicks the loader via ``ensure`` then polls ``status`` to ready."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -247,7 +247,7 @@ def test_ensure_ready_returns_loading_within_tight_timeout(
 ) -> None:
     """A still-loading daemon returns its loading status when the tight budget elapses."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
 
     def _no_ensure(_path: Path | None = None) -> None:
         return None
@@ -270,7 +270,7 @@ def test_ensure_ready_connect_only_never_spawns_and_reports_unavailable(
 ) -> None:
     """ensure_ready under connect-only resolves spawn=False and never spawns; reports unavailable."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_WAIT_SEC", "0")
 
@@ -296,7 +296,7 @@ def test_ensure_ready_connect_only_polls_ready_when_socket_present(
 ) -> None:
     """ensure_ready(spawn=False) waits for the socket then polls to ready — without spawning."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
 
     def _no_connect_only(_target: Path) -> None:
         return None
@@ -317,7 +317,7 @@ def test_ensure_ready_warns_on_device_policy_mismatch_but_proceeds(
 ) -> None:
     """A shared daemon whose device policy differs from the client's request warns, then serves."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "cpu")
 
     def _no_ensure(_path: Path | None = None) -> None:
@@ -341,7 +341,7 @@ def test_ensure_ready_no_warning_when_device_policy_matches(
 ) -> None:
     """No mismatch warning when the daemon's policy equals the client's requested policy."""
     target = tmp_path / "embed.sock"
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: target)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: target)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_DEVICE", "auto")
 
     def _no_ensure(_path: Path | None = None) -> None:

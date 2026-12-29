@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
@@ -96,14 +96,14 @@ def _stub_embed(
 def _serve_in_thread(path: Path, monkeypatch: pytest.MonkeyPatch) -> threading.Thread:
     """Start a real daemon on ``path`` and point the client path at it."""
     daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=NONCE),
         daemon=True,
     )
     thread.start()
     deadline = time.monotonic() + 2.0
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline, "daemon socket never became connectable"
         time.sleep(0.01)
     return thread
@@ -153,7 +153,7 @@ def test_shared_daemon_single_load_across_owner_and_connect_only_client(
         one_text_frame = embed_client._encode_request(
             {"op": "embed_documents", "texts": [texts[0]]}, nonce=NONCE
         )
-        monkeypatch.setattr(daemon_files, "MAX_REQUEST_BYTES", len(one_text_frame))
+        monkeypatch.setattr(daemon_framing, "MAX_REQUEST_BYTES", len(one_text_frame))
         _assert_vectors(control.request_document_embeddings(texts), len(texts))
         assert calls["documents"] == [[text] for text in texts]
 

@@ -22,6 +22,7 @@ from agent_practice_docs.interfaces.cli.common import (
     resolve_cli_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
+from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
     apply_cleanup_plan,
@@ -50,7 +51,6 @@ def status(repo: Path = Path(), sidecar: SidecarOpt = None) -> None:
     from agent_practice_docs.index.store.db_health import (
         read_semantic_index_health as _read_semantic_index_health,
     )
-    from agent_practice_docs.semantic import daemon_files
     from agent_practice_docs.semantic.embedding import embed
     from agent_practice_docs.workflows.documents.checks import list_issues as _list_issues
 
@@ -67,7 +67,7 @@ def status(repo: Path = Path(), sidecar: SidecarOpt = None) -> None:
         "model_id": health.model_id,
         "revision": health.revision,
         "device": None,
-        "semantic_error": daemon_files.read_semantic_error(),
+        "semantic_error": daemon_names.read_semantic_error(),
         **embed.semantic_search_configuration(),
     }
     typer.echo(_json.dumps(info, indent=2))

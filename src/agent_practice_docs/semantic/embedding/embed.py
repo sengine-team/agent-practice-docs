@@ -34,7 +34,7 @@ from agent_practice_docs.core.search_budget import (
 from agent_practice_docs.core.search_budget import (
     sleep as sleep_search_budget,
 )
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect
 from agent_practice_docs.semantic.embedding import model_loading
 from agent_practice_docs.semantic.embedding.model_loading import EmbedState as _EmbedState
 from agent_practice_docs.semantic.embedding.model_loading import SentenceModel
@@ -378,7 +378,7 @@ def _record_daemon_unavailable(message: str | None) -> None:
 
 
 def _daemon_ipc_supported() -> bool:
-    return daemon_files.daemon_ipc_supported()
+    return daemon_connect.daemon_ipc_supported()
 
 
 def daemon_mode_forced() -> bool:

@@ -160,12 +160,12 @@ def test_default_mode_degrades_without_peer_credentials(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import agent_practice_docs.semantic.embedding.embed as m
-    from agent_practice_docs.semantic import daemon_files
+    from agent_practice_docs.semantic import daemon_connect
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
-    monkeypatch.delattr(daemon_files.socket, "SO_PEERCRED", raising=False)
+    monkeypatch.delattr(daemon_connect.socket, "SO_PEERCRED", raising=False)
     monkeypatch.setattr(m, "_inproc_fallback_active", False)
     monkeypatch.setattr(m, "_STATE", m._EmbedState())
     _forbid_inproc_load(monkeypatch)

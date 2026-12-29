@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_files, daemon_names, daemon_stale
 from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
 
@@ -57,7 +57,7 @@ def test_kill_daemon_signals_only_matching_recorded_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "kill.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     command = _serving_command(path)
     daemon_files.write_metadata(path, nonce="secret", pid=4242, command=command)
     killed: list[tuple[int, int]] = []
@@ -73,8 +73,8 @@ def test_kill_daemon_signals_only_matching_recorded_process(
     def fake_kill(pid: int, sig: int) -> None:
         killed.append((pid, sig))
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", fake_pid_is_alive)
-    monkeypatch.setattr(daemon_files, "process_command", fake_process_command)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(daemon_stale, "process_command", fake_process_command)
     monkeypatch.setattr(daemon.os, "kill", fake_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -89,7 +89,7 @@ def test_kill_daemon_signals_only_matching_recorded_process(
 
 def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
     path = tmp_path / "non-child-zombie.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     pid_file = tmp_path / "child.pid"
     parent_code = (
         "import subprocess, sys, time\n"
@@ -116,7 +116,7 @@ def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
         command: list[str] | None = None
         deadline = time.monotonic() + 1
         while time.monotonic() < deadline and command is None:
-            command = daemon_files.process_command(child_pid)
+            command = daemon_stale.process_command(child_pid)
             if command is None:
                 time.sleep(0.01)
         assert command is not None
@@ -136,7 +136,7 @@ def test_kill_daemon_refuses_command_mismatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "mismatch.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     daemon_files.write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
 
     def fake_pid_is_alive(pid: int) -> bool:
@@ -150,8 +150,8 @@ def test_kill_daemon_refuses_command_mismatch(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal command-mismatched process")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", fake_pid_is_alive)
-    monkeypatch.setattr(daemon_files, "process_command", fake_process_command)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(daemon_stale, "process_command", fake_process_command)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -167,19 +167,19 @@ def test_kill_daemon_refuses_a_daemon_whose_command_differs_from_the_record(
 ) -> None:
     """A daemon for this socket but with a different nonce in argv is a PID-reuse mismatch."""
     path = tmp_path / "reused.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     recorded = [*_serving_command(path), "--nonce", "old"]
     daemon_files.write_metadata(path, nonce="secret", pid=4242, command=recorded)
 
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a process that differs from the record")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", _always_pid_alive)
 
     def replaced_command(_pid: int) -> list[str]:
         return [*_serving_command(path), "--nonce", "new"]
 
-    monkeypatch.setattr(daemon_files, "process_command", replaced_command)
+    monkeypatch.setattr(daemon_stale, "process_command", replaced_command)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -193,7 +193,7 @@ def test_kill_daemon_force_cleans_dead_recorded_metadata(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "dead-record.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     daemon_files.write_metadata(path, nonce="secret", pid=4242, command=["daemon"])
 
     def fake_pid_is_alive(pid: int) -> bool:
@@ -203,7 +203,7 @@ def test_kill_daemon_force_cleans_dead_recorded_metadata(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a dead recorded process")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", fake_pid_is_alive)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -219,14 +219,14 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "dead-old-source.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": ["daemon"],
                 "nonce": "secret",
                 "pid": 4242,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/old-agent-practice-docs/daemon.py",
             }
@@ -242,7 +242,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal a dead recorded process")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", fake_pid_is_alive)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -254,7 +254,7 @@ def test_kill_daemon_force_cleans_dead_metadata_from_old_source(
 
 def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
     path = tmp_path / "child-kill.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     process = subprocess.Popen(
         _sleeper_serving(path),
         stdin=subprocess.DEVNULL,
@@ -265,7 +265,7 @@ def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
         deadline = time.monotonic() + 1
         command: list[str] | None = None
         while time.monotonic() < deadline and command is None:
-            command = daemon_files.process_command(process.pid)
+            command = daemon_stale.process_command(process.pid)
             if command is None:
                 time.sleep(0.01)
         assert command is not None
@@ -287,13 +287,13 @@ def test_kill_daemon_refuses_metadata_missing_nonce(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "missing-nonce.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": ["daemon"],
                 "pid": 4242,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": str(Path(daemon.__file__).resolve()),
             }
@@ -305,8 +305,8 @@ def test_kill_daemon_refuses_metadata_missing_nonce(
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata is missing nonce")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(daemon_files, "process_command", _daemon_command)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(daemon_stale, "process_command", _daemon_command)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -322,15 +322,15 @@ def test_kill_daemon_refuses_metadata_for_different_socket(
 ) -> None:
     path = tmp_path / "target.sock"
     other_path = tmp_path / "other.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     daemon_files.write_metadata(other_path, nonce="secret", pid=4242, command=["daemon"])
-    daemon_files.metadata_file_path(other_path).replace(metadata_path)
+    daemon_names.metadata_file_path(other_path).replace(metadata_path)
 
     def fail_kill(_pid: int, _sig: int) -> None:
         raise AssertionError("must not signal when metadata belongs to another socket")
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", _always_pid_alive)
-    monkeypatch.setattr(daemon_files, "process_command", _daemon_command)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", _always_pid_alive)
+    monkeypatch.setattr(daemon_stale, "process_command", _daemon_command)
     monkeypatch.setattr(daemon.os, "kill", fail_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -346,7 +346,7 @@ def test_kill_daemon_accepts_metadata_from_a_different_source(
 ) -> None:
     """Kill binds to the socket and the daemon's command line, not to the starting install."""
     path = tmp_path / "source-mismatch.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     command = _serving_command(path)
     metadata_path.write_text(
         json.dumps(
@@ -354,7 +354,7 @@ def test_kill_daemon_accepts_metadata_from_a_different_source(
                 "command": command,
                 "nonce": "secret",
                 "pid": 4242,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/daemon.py",
             }
@@ -373,8 +373,8 @@ def test_kill_daemon_accepts_metadata_from_a_different_source(
     def recorded_command(_pid: int) -> list[str]:
         return command
 
-    monkeypatch.setattr(daemon_files, "pid_is_alive", fake_pid_is_alive)
-    monkeypatch.setattr(daemon_files, "process_command", recorded_command)
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", fake_pid_is_alive)
+    monkeypatch.setattr(daemon_stale, "process_command", recorded_command)
     monkeypatch.setattr(daemon.os, "kill", fake_kill)
 
     result = control.kill_daemon(path, force=True, timeout_sec=0.1)
@@ -419,7 +419,7 @@ def test_kill_daemon_refuses_in_connect_only_mode(
 ) -> None:
     """kill from a connect-only client must never os.kill a foreign-namespace pid."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: tmp_path / "shared.sock")
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _boom(*_args: object, **_kwargs: object) -> None:
         pytest.fail("connect-only kill must not signal any pid")
@@ -450,7 +450,7 @@ def test_reap_recorded_daemon_if_any_is_a_noop_for_a_connect_only_client(
     path = tmp_path / "reaper-connect-only.sock"
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=None)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
 
     reaped: list[int | None] = []
     monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
@@ -467,7 +467,7 @@ def test_reap_recorded_daemon_if_any_still_reaps_for_the_owner(
     path = tmp_path / "reaper-owner.sock"
     daemon_files.write_metadata(path, nonce="secret", pid=4321, command=None)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: path)
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
     reaped: list[int | None] = []
     monkeypatch.setattr(shutdown, "reap_recorded_daemon", reaped.append)
 

@@ -31,7 +31,7 @@ from typing import cast
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_names
 from agent_practice_docs.semantic.daemon_client import control
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import short_af_unix_directory
@@ -128,7 +128,7 @@ def _wait_connectable(path: Path, proc: subprocess.Popen[bytes], log: Path) -> N
     """Poll until the daemon's socket accepts connections, failing fast if it dies."""
     deadline = time.monotonic() + 20.0
     while time.monotonic() < deadline:
-        if daemon_files.can_connect(path):
+        if daemon_connect.can_connect(path):
             return
         if proc.poll() is not None:
             raise AssertionError(
@@ -165,7 +165,7 @@ def test_single_shared_model_across_real_processes(
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(socket_dir))
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "mptest")
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", raising=False)
-        path = daemon_files.socket_path()
+        path = daemon_names.socket_path()
 
         # Child processes do not inherit conftest's in-process patch of the /etc settings path, so
         # point them at an explicit empty settings file: a developer's /etc file cannot leak in.
@@ -263,9 +263,9 @@ def test_single_shared_model_across_real_processes(
 # Client body for the two-installs proof: report the socket this install computes, then embed.
 _INSTALL_CLIENT_CODE = (
     "import sys\n"
-    "from agent_practice_docs.semantic import daemon_files\n"
+    "from agent_practice_docs.semantic import daemon_names\n"
     "from agent_practice_docs.semantic.embedding import embed\n"
-    "print(daemon_files.socket_path())\n"
+    "print(daemon_names.socket_path())\n"
     "vector = embed.embed_query('b')\n"
     "sys.exit(0 if (vector is not None and len(vector) == embed.DIM) else 3)\n"
 )

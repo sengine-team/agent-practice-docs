@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_names, daemon_stale
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, shutdown
 from agent_practice_docs.semantic.embedding import server as daemon
@@ -43,7 +43,7 @@ def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> No
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -54,21 +54,21 @@ def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> No
     assert result["stopped"] is True
     assert not thread.is_alive()
     assert not path.exists()
-    assert not daemon_files.metadata_file_path(path).exists()
+    assert not daemon_names.metadata_file_path(path).exists()
 
 
 def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> None:
     path = tmp_path / "shutdown-target.sock"
     other_path = tmp_path / "shutdown-other.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     daemon_files.write_metadata(other_path, nonce="secret", pid=None, command=None)
-    daemon_files.metadata_file_path(other_path).replace(metadata_path)
+    daemon_names.metadata_file_path(other_path).replace(metadata_path)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -94,14 +94,14 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
 def test_stop_daemon_accepts_metadata_from_a_different_source(tmp_path: Path) -> None:
     """Another install's source path no longer blocks stop: one daemon serves the machine."""
     path = tmp_path / "shutdown-source.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/daemon.py",
             }
@@ -114,7 +114,7 @@ def test_stop_daemon_accepts_metadata_from_a_different_source(tmp_path: Path) ->
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -157,7 +157,7 @@ def test_stop_daemon_requires_shutdown_ack(tmp_path: Path, monkeypatch: pytest.M
     def fake_wait_for_path_absent(_path: Path, _timeout_sec: float) -> bool:
         return True
 
-    monkeypatch.setattr(daemon_files, "can_connect", fake_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", fake_can_connect)
     monkeypatch.setattr(embed_client, "request_once", no_ack_request)
     monkeypatch.setattr(shutdown, "_wait_for_path_absent", fake_wait_for_path_absent)
 
@@ -173,10 +173,10 @@ def test_daemon_status_does_not_report_running_from_mismatched_metadata(
 ) -> None:
     path = tmp_path / "status-target.sock"
     other_path = tmp_path / "status-other.sock"
-    command = daemon_files.process_command(os.getpid())
+    command = daemon_stale.process_command(os.getpid())
     assert command is not None
     daemon_files.write_metadata(other_path, nonce="secret", pid=os.getpid(), command=command)
-    daemon_files.metadata_file_path(other_path).replace(daemon_files.metadata_file_path(path))
+    daemon_names.metadata_file_path(other_path).replace(daemon_names.metadata_file_path(path))
 
     status = control.daemon_status(path)
 
@@ -195,14 +195,14 @@ def test_daemon_status_source_mismatch_reports_no_binding_error(tmp_path: Path) 
     ``source`` alone must not surface as a metadata_binding_error.
     """
     path = tmp_path / "status-source.sock"
-    metadata_path = daemon_files.metadata_file_path(path)
+    metadata_path = daemon_names.metadata_file_path(path)
     metadata_path.write_text(
         json.dumps(
             {
                 "command": None,
                 "nonce": "secret",
                 "pid": None,
-                "protocol": daemon_files.PROTOCOL_VERSION,
+                "protocol": daemon_names.PROTOCOL_VERSION,
                 "socket": str(path),
                 "source": "/tmp/other-agent-practice-docs/daemon.py",
             }
@@ -220,7 +220,7 @@ def test_daemon_status_socket_mismatch_still_reports_binding_error(tmp_path: Pat
     path = tmp_path / "status-target.sock"
     other_path = tmp_path / "status-other.sock"
     daemon_files.write_metadata(other_path, nonce="secret", pid=None, command=None)
-    daemon_files.metadata_file_path(other_path).replace(daemon_files.metadata_file_path(path))
+    daemon_names.metadata_file_path(other_path).replace(daemon_names.metadata_file_path(path))
 
     status = control.daemon_status(path)
 
@@ -237,11 +237,11 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
     """
     path = tmp_path / "connect-only-status.sock"
     _bound_stale_socket(path)
-    command = daemon_files.process_command(os.getpid())
+    command = daemon_stale.process_command(os.getpid())
     assert command is not None
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(daemon_files, "can_connect", _always_can_connect)
+    monkeypatch.setattr(daemon_connect, "can_connect", _always_can_connect)
 
     def _fail(name: str) -> Callable[..., NoReturn]:
         def _raise(*_args: object, **_kwargs: object) -> NoReturn:
@@ -250,8 +250,8 @@ def test_daemon_status_connect_only_never_reaps_or_probes_recorded_pid(
         return _raise
 
     monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
-    monkeypatch.setattr(daemon_files, "pid_is_alive", _fail("pid_is_alive"))
-    monkeypatch.setattr(daemon_files, "process_command", _fail("process_command"))
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", _fail("pid_is_alive"))
+    monkeypatch.setattr(daemon_stale, "process_command", _fail("process_command"))
 
     status = control.daemon_status(path)
 
@@ -271,7 +271,7 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
     namespace can honestly attest to.
     """
     path = tmp_path / "connect-only-unreachable.sock"
-    command = daemon_files.process_command(os.getpid())
+    command = daemon_stale.process_command(os.getpid())
     assert command is not None
     daemon_files.write_metadata(path, nonce="secret", pid=os.getpid(), command=command)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
@@ -283,8 +283,8 @@ def test_daemon_status_connect_only_running_not_inferred_from_foreign_pid(
         return _raise
 
     monkeypatch.setattr(shutdown, "reap_recorded_daemon", _fail("_reap_recorded_daemon"))
-    monkeypatch.setattr(daemon_files, "pid_is_alive", _fail("pid_is_alive"))
-    monkeypatch.setattr(daemon_files, "process_command", _fail("process_command"))
+    monkeypatch.setattr(daemon_stale, "pid_is_alive", _fail("pid_is_alive"))
+    monkeypatch.setattr(daemon_stale, "process_command", _fail("process_command"))
 
     status = control.daemon_status(path)
 
@@ -299,7 +299,7 @@ def test_stop_daemon_refuses_in_connect_only_mode(
 ) -> None:
     """A connect-only client must refuse to control the shared owner's daemon, poking no pid."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_CONNECT_ONLY", "1")
-    monkeypatch.setattr(daemon_files, "socket_path", lambda: tmp_path / "shared.sock")
+    monkeypatch.setattr(daemon_names, "socket_path", lambda: tmp_path / "shared.sock")
 
     def _fail_status(_path: Path | None = None) -> dict[str, object]:
         pytest.fail("connect-only stop must not call daemon_status / poke pids")

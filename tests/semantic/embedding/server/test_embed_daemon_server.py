@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.embedding import server as daemon
 from tests.semantic.daemon_support import _noop_loader_start
@@ -83,9 +83,9 @@ def test_ensure_op_kicks_loader_without_blocking(
 
 
 def test_default_protocol_four_configuration_rejects_experimental_rerank() -> None:
-    configuration = daemon_files.default_configuration()
+    configuration = daemon_names.default_configuration()
 
-    assert configuration.protocol_version == daemon_files.PROTOCOL_VERSION
+    assert configuration.protocol_version == daemon_names.PROTOCOL_VERSION
     assert configuration.supports_embeddings is True
     assert configuration.supports_rerank is False
     with pytest.raises(ValueError, match="unknown embedding daemon operation"):
@@ -130,7 +130,7 @@ def test_read_semantic_error_returns_none_when_no_marker(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
-    assert daemon_files.read_semantic_error() is None
+    assert daemon_names.read_semantic_error() is None
 
 
 def test_persist_and_read_semantic_error_round_trips(
@@ -140,10 +140,10 @@ def test_persist_and_read_semantic_error_round_trips(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
 
     daemon._persist_semantic_error("model load failed: kaboom")
-    assert daemon_files.read_semantic_error() == "model load failed: kaboom"
+    assert daemon_names.read_semantic_error() == "model load failed: kaboom"
 
     daemon._persist_semantic_error(None)
-    assert daemon_files.read_semantic_error() is None
+    assert daemon_names.read_semantic_error() is None
 
 
 def test_loader_semantic_marker_uses_experimental_socket_and_preserves_production_marker(
@@ -153,9 +153,9 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    production_marker = daemon_files.semantic_error_path()
+    production_marker = daemon_names.semantic_error_path()
     daemon._persist_semantic_error("production failure")
-    production = daemon_files.default_configuration()
+    production = daemon_names.default_configuration()
     experimental = daemon.DaemonConfiguration(
         identity=production.identity,
         protocol_version="test-experimental",
@@ -164,7 +164,7 @@ def test_loader_semantic_marker_uses_experimental_socket_and_preserves_productio
         command_builder=production.command_builder,
     )
     experimental_socket = tmp_path / "experimental.sock"
-    experimental_marker = daemon_files.semantic_error_path(experimental_socket)
+    experimental_marker = daemon_names.semantic_error_path(experimental_socket)
     monkeypatch.setattr(embed, "ensure_loaded", lambda: False)
     monkeypatch.setattr(embed, "last_semantic_error", lambda: "experimental failure")
 
@@ -190,7 +190,7 @@ def test_read_semantic_error_is_none_when_semantic_disabled(
     daemon._persist_semantic_error("stale error")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
 
-    assert daemon_files.read_semantic_error() is None
+    assert daemon_names.read_semantic_error() is None
 
 
 def test_read_semantic_error_heals_stale_marker(
@@ -208,13 +208,13 @@ def test_read_semantic_error_heals_stale_marker(
 
     daemon._persist_semantic_error("model load failed: transient")
     # Fresh marker still surfaces.
-    assert daemon_files.read_semantic_error() == "model load failed: transient"
+    assert daemon_names.read_semantic_error() == "model load failed: transient"
 
     # Backdate the marker well beyond the idle TTL: now stale and de-surfaced.
-    marker = daemon_files.semantic_error_path()
-    old = time.time() - (daemon_files.DEFAULT_IDLE_TTL_SEC + 60.0)
+    marker = daemon_names.semantic_error_path()
+    old = time.time() - (daemon_names.DEFAULT_IDLE_TTL_SEC + 60.0)
     os.utime(marker, (old, old))
-    assert daemon_files.read_semantic_error() is None
+    assert daemon_names.read_semantic_error() is None
 
 
 def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
@@ -226,10 +226,10 @@ def test_read_semantic_error_surfaces_fresh_marker_within_ttl(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", raising=False)
 
     daemon._persist_semantic_error("model load failed: recent")
-    marker = daemon_files.semantic_error_path()
-    recent = time.time() - (daemon_files.DEFAULT_IDLE_TTL_SEC / 2.0)
+    marker = daemon_names.semantic_error_path()
+    recent = time.time() - (daemon_names.DEFAULT_IDLE_TTL_SEC / 2.0)
     os.utime(marker, (recent, recent))
-    assert daemon_files.read_semantic_error() == "model load failed: recent"
+    assert daemon_names.read_semantic_error() == "model load failed: recent"
 
 
 def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -241,11 +241,11 @@ def test_idle_ttl_negative_means_never_exit(monkeypatch: pytest.MonkeyPatch) -> 
     that regression: -1 must mean never exit.
     """
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-1")
-    assert daemon_files.idle_ttl_sec() == float("inf")
+    assert daemon_names.idle_ttl_sec() == float("inf")
     # serve()'s idle-exit guard (idle_ttl_sec >= 0 and idle_for >= idle_ttl_sec) can
     # never fire against +inf, so the process stays up.
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-0.5")
-    assert daemon_files.idle_ttl_sec() == float("inf")
+    assert daemon_names.idle_ttl_sec() == float("inf")
 
 
 def test_idle_ttl_never_exit_marker_is_not_stale(
@@ -262,10 +262,10 @@ def test_idle_ttl_never_exit_marker_is_not_stale(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_IDLE_TTL_SEC", "-1")
 
     daemon._persist_semantic_error("model load failed: persistent")
-    marker = daemon_files.semantic_error_path()
-    ancient = time.time() - (daemon_files.DEFAULT_IDLE_TTL_SEC * 1000.0)
+    marker = daemon_names.semantic_error_path()
+    ancient = time.time() - (daemon_names.DEFAULT_IDLE_TTL_SEC * 1000.0)
     os.utime(marker, (ancient, ancient))
-    assert daemon_files.read_semantic_error() == "model load failed: persistent"
+    assert daemon_names.read_semantic_error() == "model load failed: persistent"
 
 
 def test_private_socket_is_created_with_owner_only_permissions(
@@ -282,7 +282,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -305,7 +305,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -341,11 +341,11 @@ def test_readiness_probe_does_not_stop_server(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
-    assert daemon_files.can_connect(path)
+    assert daemon_connect.can_connect(path)
     assert embed_client.request_once(path, {"op": "status"}).result == "alive"
 
     thread.join(timeout=1)
@@ -380,7 +380,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -411,7 +411,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
 
 def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "oversized.sock"
-    monkeypatch.setattr(daemon_files, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(daemon_framing, "MAX_REQUEST_BYTES", 32)
 
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
@@ -422,7 +422,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -445,7 +445,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
 def test_serve_connection_returns_error_after_draining_oversized_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(daemon_files, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(daemon_framing, "MAX_REQUEST_BYTES", 32)
     server, client = socket.socketpair()
 
     def serve_connection() -> None:
@@ -477,7 +477,7 @@ def test_serve_bounds_oversized_request_without_newline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     path = tmp_path / "oversized-without-newline.sock"
-    monkeypatch.setattr(daemon_files, "MAX_REQUEST_BYTES", 32)
+    monkeypatch.setattr(daemon_framing, "MAX_REQUEST_BYTES", 32)
     handled_requests: list[dict[str, object]] = []
 
     def fake_handle(message: dict[str, object], *_args: object) -> dict[str, object]:
@@ -490,7 +490,7 @@ def test_serve_bounds_oversized_request_without_newline(
     )
     thread.start()
     deadline = time.monotonic() + 1.0
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -523,7 +523,7 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
     )
     thread.start()
     deadline = time.monotonic() + 1
-    while not daemon_files.can_connect(path):
+    while not daemon_connect.can_connect(path):
         assert time.monotonic() < deadline
         time.sleep(0.01)
 
@@ -550,7 +550,7 @@ def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
     def reader() -> None:
         start = time.monotonic()
         try:
-            daemon_files.read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
+            daemon_framing.read_line_limited(server, max_bytes=1024, timeout_sec=0.05)
             result.append(("returned", time.monotonic() - start))
         except Exception as exc:
             result.append((type(exc).__name__, time.monotonic() - start))
@@ -581,11 +581,11 @@ def test_verify_peer_uid_rejects_unverifiable_peer(
     def no_peer_uid(_conn: socket.socket) -> int | None:
         return None
 
-    monkeypatch.setattr(daemon_files, "_peer_uid", no_peer_uid)
+    monkeypatch.setattr(daemon_connect, "_peer_uid", no_peer_uid)
 
     try:
         with pytest.raises(PermissionError, match="peer uid"):
-            daemon_files.verify_peer_uid(server)
+            daemon_connect.verify_peer_uid(server)
     finally:
         server.close()
         client.close()

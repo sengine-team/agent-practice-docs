@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.interfaces.cli import app
+from agent_practice_docs.semantic import daemon_connect, daemon_names
 from tests.conftest import json_list, json_object, json_string, short_af_unix_directory
 from tests.interfaces.cli.cli_support import (
     cli_repo as _repo,
@@ -142,10 +143,9 @@ def test_config_show_prints_unload_after_as_a_duration(
 def test_config_show_warns_when_daemon_ipc_is_unsupported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.semantic import daemon_files
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "no-sockets"))
-    monkeypatch.setattr(daemon_files, "daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
 
     report = json_object(json.loads(runner.invoke(app, ["config", "show", "--json"]).output))
 
@@ -276,9 +276,8 @@ def _socket_dir(monkeypatch: pytest.MonkeyPatch) -> Generator[Path]:
 
 
 def _active_socket() -> Path:
-    from agent_practice_docs.semantic import daemon_files
 
-    return daemon_files.socket_path(create_dir=False)
+    return daemon_names.socket_path(create_dir=False)
 
 
 def test_config_show_does_not_chmod_a_world_writable_socket(

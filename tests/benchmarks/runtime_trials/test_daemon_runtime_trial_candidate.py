@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.semantic import daemon_files
+from agent_practice_docs.semantic import daemon_framing
 from agent_practice_docs.semantic.embedding import server as embed_daemon
 from agent_practice_docs.semantic.provider import ModelIdentity
 from scripts.benchmarks import daemon_runtime_trial
@@ -92,7 +92,7 @@ def test_candidate_busy_response_is_bounded_by_existing_daemon_budget(
     configuration = make_configuration(tmp_path)
     load_gate = threading.Event()
     provider = FakeProvider(configuration.model.identity, load_gate=load_gate)
-    monkeypatch.setattr(daemon_files, "SERVER_BUSY_WAIT_SEC", 0.02)
+    monkeypatch.setattr(daemon_framing, "SERVER_BUSY_WAIT_SEC", 0.02)
     daemon = start_trial_daemon(tmp_path, provider, configuration=configuration)
     try:
         daemon.request({"op": "ensure"})
