@@ -69,7 +69,7 @@ def main() -> int:
     try:
         from prose_git import GitLinks
         from prose_render import scan_text
-        from prose_report import scan_document
+        from prose_report import ScanRequest, scan_document
 
         file: Path = args.file
         source = file.read_bytes()
@@ -77,10 +77,7 @@ def main() -> int:
         links = GitLinks(args.commit_url_template, args.compare_url_template)
         reference_sources: list[Path] = args.reference_source
         definition_sources: list[Path] = args.definition_source
-        result = scan_document(
-            file,
-            source,
-            args.contract,
+        request = ScanRequest(
             repo=args.repo,
             reference_sources=tuple(reference_sources),
             git_repo=git_repo,
@@ -88,6 +85,7 @@ def main() -> int:
             profile=args.profile,
             definition_sources=tuple(definition_sources),
         )
+        result = scan_document(file, source, args.contract, request)
         print(
             json.dumps(result.data, ensure_ascii=False)
             if args.format == "json"

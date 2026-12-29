@@ -69,17 +69,20 @@ class ScanResult:
     eligibility: EditorEligibility | None = None
 
 
+@dataclass(frozen=True)
+class ScanRequest:
+    """The optional inputs of one scan."""
+
+    repo: Path | None
+    reference_sources: tuple[Path, ...]
+    git_repo: Path | None
+    links: GitLinks
+    profile: Path | None
+    definition_sources: tuple[Path, ...]
+
+
 def scan_document(
-    file: Path,
-    source: bytes,
-    contract: Path | None,
-    *,
-    repo: Path | None,
-    reference_sources: tuple[Path, ...],
-    git_repo: Path | None,
-    links: GitLinks,
-    profile: Path | None,
-    definition_sources: tuple[Path, ...],
+    file: Path, source: bytes, contract: Path | None, request: ScanRequest
 ) -> ScanResult:
     """Scan one document and build the JSON that ``scan --format json`` prints."""
     from prose_definitions import group_references
@@ -87,9 +90,10 @@ def scan_document(
     from prose_paths import tracked_paths
     from prose_rules import assess_editor_eligibility, scan
 
-    scope, loaded = draft_scope(file, source, contract, repo, reference_sources)
-    git_references = inspect_git(scope, git_repo, links)
-    rules = load_profile(profile)
+    repo, git_repo = request.repo, request.git_repo
+    scope, loaded = draft_scope(file, source, contract, repo, request.reference_sources)
+    git_references = inspect_git(scope, git_repo, request.links)
+    rules = load_profile(request.profile)
     paths = None
     if repo is not None:
         paths = tracked_paths(repo, file)
@@ -100,7 +104,7 @@ def scan_document(
         )
     evidence = scan(scope, rules, paths=paths)
     eligibility = assess_editor_eligibility(scope, evidence.metrics, path=file, repo=repo)
-    groups = group_references(file, source, evidence.findings, definition_sources)
+    groups = group_references(file, source, evidence.findings, request.definition_sources)
     data: dict[str, object] = {
         **asdict(evidence),
         "readability_editor": {

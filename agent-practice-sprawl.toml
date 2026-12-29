@@ -1395,6 +1395,8 @@ tests = [
 paths = [
   "scripts/sync_writing_fallback.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/check_prose.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/engine_probe.py",
+  "marketplace/plugins/writing-docs/skills/write-readably/scripts/fallback_session.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_anchors.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_paths.py",
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_report.py",

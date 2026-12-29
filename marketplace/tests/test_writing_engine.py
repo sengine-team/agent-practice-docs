@@ -142,7 +142,7 @@ def test_missing_command_is_fallback(tmp_path: Path) -> None:
 
 def test_timeout_is_fallback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fake = fake_agent_practice_docs(tmp_path, "import time; time.sleep(5)")
-    monkeypatch.setattr(writing_engine, "DETECT_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(importlib.import_module("engine_probe"), "DETECT_TIMEOUT_SECONDS", 0.2)
     assert writing_engine.detect(str(fake)).reason == "agent-practice-docs timed out"
 
 
