@@ -49,6 +49,12 @@ def plugin_root_in(target: Path, host: str) -> Path:
     return target if host == "agy" else target / "plugins" / PLUGIN_NAME
 
 
+def manifest_path(plugin_root: Path, host: str) -> Path:
+    # Grok reads the Claude plugin's manifest.
+    kind = {"agy": "antigravity", "codex": "codex"}.get(host, "claude")
+    return plugin_root / f".{kind}-plugin" / "plugin.json"
+
+
 def _stage_codex(
     *,
     mode: str,
@@ -62,25 +68,17 @@ def _stage_codex(
     manifest["skills"] = "./skills/"
     manifest["mcpServers"] = mcp_config["mcpServers"]
 
-    write_json(plugin_root / ".codex-plugin" / "plugin.json", manifest)
+    write_json(manifest_path(plugin_root, "codex"), manifest)
     write_json(
         target / ".agents" / "plugins" / "marketplace.json",
         {
             "name": _marketplace_name(mode),
-            "interface": {
-                "displayName": _marketplace_display_name(mode),
-            },
+            "interface": {"displayName": _marketplace_display_name(mode)},
             "plugins": [
                 {
                     "name": PLUGIN_NAME,
-                    "source": {
-                        "source": "local",
-                        "path": f"./plugins/{PLUGIN_NAME}",
-                    },
-                    "policy": {
-                        "installation": "AVAILABLE",
-                        "authentication": "ON_INSTALL",
-                    },
+                    "source": {"source": "local", "path": f"./plugins/{PLUGIN_NAME}"},
+                    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
                     "category": "Developer Tools",
                 }
             ],
@@ -101,24 +99,20 @@ def _stage_claude(
     manifest["author"] = {"name": "ntwest", "url": "https://github.com/ntwest"}
     manifest["mcpServers"] = mcp_config["mcpServers"]
 
-    write_json(plugin_root / ".claude-plugin" / "plugin.json", manifest)
+    write_json(manifest_path(plugin_root, "claude"), manifest)
     write_json(
         target / ".claude-plugin" / "marketplace.json",
         {
             "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
             "name": _marketplace_name(mode),
             "description": "Local agent-practice-docs plugin marketplace.",
-            "owner": {
-                "name": "ntwest",
-            },
+            "owner": {"name": "ntwest"},
             "plugins": [
                 {
                     "name": PLUGIN_NAME,
                     "source": f"./plugins/{PLUGIN_NAME}",
                     "description": "agent-practice-docs semantic MCP server plus document workflow skills",
-                    "author": {
-                        "name": "ntwest",
-                    },
+                    "author": {"name": "ntwest"},
                 }
             ],
         },
@@ -129,7 +123,7 @@ def _stage_agy(*, plugin_root: Path, version: str, mcp_config: JsonObject) -> No
     manifest = read_json(ROOT / ".claude-plugin" / "plugin.json")
     manifest["version"] = version
     manifest.pop("mcpServers", None)
-    write_json(plugin_root / ".antigravity-plugin" / "plugin.json", manifest)
+    write_json(manifest_path(plugin_root, "agy"), manifest)
     write_json(plugin_root / "mcp_config.json", agy_mcp_config(mcp_config))
 
 
@@ -186,33 +180,23 @@ def _hook_config(host: str) -> JsonObject:
         # runs the command through a shell, so the double quotes keep a path with
         # spaces intact while still letting the variable expand.
         hook_script = '"${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py"'
-        snapshot_hook: JsonObject = {
-            "type": "command",
-            "command": f"python3 {hook_script} --snapshot",
-        }
-        gate_hook: JsonObject = {
-            "type": "command",
-            "command": f"python3 {hook_script} --gate",
-        }
+        snapshot, gate = (
+            {"command": f"python3 {hook_script} {option}"} for option in ("--snapshot", "--gate")
+        )
     elif host in {"claude", "grok"}:
-        snapshot_hook = {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--snapshot"],
-        }
-        gate_hook = {
-            "type": "command",
-            "command": "python3",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py", "--gate"],
-        }
+        hook_script = "${CLAUDE_PLUGIN_ROOT}/hooks/completion_gate.py"
+        snapshot, gate = (
+            {"command": "python3", "args": [hook_script, option]}
+            for option in ("--snapshot", "--gate")
+        )
     else:
         raise ValueError(f"unsupported host: {host}")
     return cast(
         "JsonObject",
         {
             "hooks": {
-                "SessionStart": [{"hooks": [snapshot_hook]}],
-                "Stop": [{"hooks": [gate_hook]}],
+                "SessionStart": [{"hooks": [{"type": "command", **snapshot}]}],
+                "Stop": [{"hooks": [{"type": "command", **gate}]}],
             }
         },
     )

@@ -17,7 +17,7 @@ from agent_practice_docs.semantic import (
     daemon_ownership,
     daemon_stale,
 )
-from agent_practice_docs.semantic.embedding import connections, housekeeping
+from agent_practice_docs.semantic.embedding import connections, housekeeping, listening
 from agent_practice_docs.semantic.embedding.residency import ModelHost
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ def serve_tcp(
         raise ValueError("TCP/HTTP listen mode requires a non-empty authentication token")
     host = ModelHost(None, provider=provider)
     with (
-        contextlib.closing(daemon_connect.bind_tcp_socket(*address)) as server,
+        contextlib.closing(listening.bind_tcp_socket(*address)) as server,
         housekeeping.running(host),
     ):
         if on_bound is not None:
@@ -148,7 +148,7 @@ def main() -> int:
             parser.error(
                 "--listen requires --token-file, --nonce, or AGENT_PRACTICE_DOCS_EMBED_TOKEN[_FILE]"
             )
-        address = daemon_connect.parse_listen_address(cast("str", args.listen))
+        address = listening.parse_listen_address(cast("str", args.listen))
         ttl = float("inf") if args.idle_ttl_sec is None else cast("float", args.idle_ttl_sec)
         return serve_tcp(address, idle_ttl_sec=ttl, expected_nonce=token)
     token = _token_from_arguments(args)

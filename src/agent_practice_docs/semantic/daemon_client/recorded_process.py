@@ -11,12 +11,7 @@ from agent_practice_docs.semantic import (
     daemon_ownership,
     daemon_stale,
 )
-from agent_practice_docs.semantic.daemon_client import recorded_process, versions
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from pathlib import Path
-
+from agent_practice_docs.semantic.daemon_client import versions
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -141,7 +136,7 @@ def _pid_is_zombie(pid: int) -> bool:
 def clean_up_exited_daemon(target: Path) -> str | None:
     try:
         if daemon_ownership.lstat(target) is None:
-            recorded_process.remove_stale_metadata_or_raise(target)
+            remove_stale_metadata_or_raise(target)
         else:
             daemon_stale.remove_stale_socket_or_raise(target)
     except (OSError, RuntimeError) as exc:

@@ -39,17 +39,6 @@ def jsonable(value: object) -> JsonValue:
     if isinstance(value, tuple | list):
         return [jsonable(item) for item in cast("Sequence[object]", value)]
     return str(value)
-    if callable(to_json_method := getattr(value, "to_json", None)):
-        return jsonable(to_json_method())
-    if callable(model_dump := getattr(value, "model_dump", None)):
-        return jsonable(model_dump(mode="json"))
-    if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return jsonable(dataclasses.asdict(value))
-    if isinstance(value, dict):
-        return {str(k): jsonable(v) for k, v in cast("dict[object, object]", value).items()}
-    if isinstance(value, tuple | list):
-        return [jsonable(item) for item in cast("Sequence[object]", value)]
-    return str(value)
 
 
 def echo_json(value: object) -> None:

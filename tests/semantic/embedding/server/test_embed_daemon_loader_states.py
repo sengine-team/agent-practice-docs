@@ -237,39 +237,28 @@ def test_status_fields_present_at_each_state(
         response = requests.answer({"op": "status"}, host)
         result = response["result"]
         assert isinstance(result, dict)
+        assert result["state"] == state
+        assert result["resident"] is (state == "ready")
+        assert result["device"] == ("cuda:0" if state == "ready" else None)
         return cast("dict[str, object]", result)
 
     idle = status_for("idle", None)
-    assert idle["state"] == "idle"
-    assert idle["resident"] is False
-    assert idle["device"] is None
     assert idle["device_policy"] == "auto"
     assert idle["degraded_reason"] is None
     assert "error" not in idle
 
-    loading = status_for("loading", None)
-    assert loading["state"] == "loading"
-    assert loading["resident"] is False
-    assert loading["device"] is None
+    status_for("loading", None)
 
     host._degraded_reason = "cuda load failed: oom; running on CPU"
     ready = status_for("ready", None)
-    assert ready["state"] == "ready"
-    assert ready["resident"] is True
     assert ready["available"] is True
-    assert ready["device"] == "cuda:0"
     assert ready["device_policy"] == "auto"
     assert ready["degraded_reason"] == "cuda load failed: oom; running on CPU"
 
     unloaded = status_for("unloaded", None)
-    assert unloaded["state"] == "unloaded"
-    assert unloaded["resident"] is False
-    assert unloaded["device"] is None
     assert unloaded["degraded_reason"] is None
 
     errored = status_for("error", "model load failed: boom")
-    assert errored["state"] == "error"
-    assert errored["resident"] is False
     assert errored["error"] == "model load failed: boom"
 
 

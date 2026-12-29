@@ -22,16 +22,8 @@ from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 from agent_practice_docs.semantic.embedding import embed
 from scripts.benchmarks import baseline_binding, frozen_baseline, frozen_index, retrieval_dataset
 from scripts.benchmarks.capture_outputs import publish_receipts, validate_capture_output
-from scripts.benchmarks.index_coverage import (
-    CaptureError,
-    index_model_identity,
-    vector_coverage,
-)
-from scripts.benchmarks.receipts import (
-    file_sha256,
-    fingerprint,
-    read_json_object,
-)
+from scripts.benchmarks.index_coverage import CaptureError, index_model_identity, vector_coverage
+from scripts.benchmarks.receipts import file_sha256, fingerprint, read_json_object
 from scripts.benchmarks.retrieval_metrics import calculate_metrics, mean_metrics
 
 if TYPE_CHECKING:
@@ -126,29 +118,17 @@ def _require_ready_shared_daemon() -> dict[str, object]:
 
 def _load_queries_for_report(
     *, repo: Path, queries_path: Path, baseline_report: Path
-) -> tuple[list[retrieval_dataset.EvalQuery], frozen_baseline.CaptureInputs, list[str]]:
+) -> tuple[list[retrieval_dataset.EvalQuery], baseline_binding.TrialInputs, list[str]]:
     bound = baseline_binding.verify_baseline_inputs(
         repo=repo, queries_path=queries_path, baseline_report_path=baseline_report
     )
     report = _baseline_report(baseline_report)
     corpus = _required_object(report.get("corpus"), context="baseline report.corpus")
     paths = _required_string_list(corpus.get("paths"), context="baseline report.corpus.paths")
-    dataset_bytes = queries_path.read_bytes()
     queries = retrieval_dataset.load_queries(
-        queries_path, corpus_paths=set(paths), dataset_bytes=dataset_bytes
+        queries_path, corpus_paths=set(paths), dataset_bytes=queries_path.read_bytes()
     )
-    return (
-        queries,
-        frozen_baseline.CaptureInputs(
-            corpus_sha256=bound.corpus_sha256,
-            dataset_sha256=bound.dataset_sha256,
-            configuration_sha256=bound.configuration_sha256,
-            baseline_report_sha256=bound.baseline_report_sha256,
-            hybrid_index_sha256="",
-            chunks_sha256="",
-        ),
-        paths,
-    )
+    return queries, bound, paths
 
 
 def _baseline_public_paths(baseline_report: Path) -> dict[str, list[str]]:
@@ -191,15 +171,15 @@ def capture(
     query_vector: Callable[[str], list[float] | None],
 ) -> tuple[DiagnosticReceipt, QueryVectorReceipt]:
     """Build receipts in memory; callers write them only after a drift check."""
-    queries, unbound_inputs, report_paths = _load_queries_for_report(
+    queries, bound, report_paths = _load_queries_for_report(
         repo=repo, queries_path=queries_path, baseline_report=baseline_report
     )
     chunks = frozen_index.frozen_chunks(hybrid_index)
     inputs = frozen_baseline.CaptureInputs(
-        corpus_sha256=unbound_inputs.corpus_sha256,
-        dataset_sha256=unbound_inputs.dataset_sha256,
-        configuration_sha256=unbound_inputs.configuration_sha256,
-        baseline_report_sha256=unbound_inputs.baseline_report_sha256,
+        corpus_sha256=bound.corpus_sha256,
+        dataset_sha256=bound.dataset_sha256,
+        configuration_sha256=bound.configuration_sha256,
+        baseline_report_sha256=bound.baseline_report_sha256,
         hybrid_index_sha256=file_sha256(hybrid_index),
         chunks_sha256=fingerprint(chunks),
     )
@@ -214,8 +194,6 @@ def capture(
     vectors: dict[str, list[float]] = {}
     query_latency_ms: dict[str, float] = {}
     controls: list[CaptureQuery] = []
-    raw_metrics: list[MetricsResult] = []
-    public_metrics: list[MetricsResult] = []
     for query in queries:
         started = time.perf_counter()
         vector = query_vector(query.query)
@@ -245,8 +223,6 @@ def capture(
             [path for path, _score in raw[:_PUBLIC_LIMIT]], query.relevance
         )
         public_result = calculate_metrics(replayed_paths, query.relevance)
-        raw_metrics.append(raw_result)
-        public_metrics.append(public_result)
         controls.append(
             {
                 "id": query.identifier,
@@ -268,8 +244,8 @@ def capture(
         "inputs": input_json,
         "vector_coverage": coverage,
         "query_count": len(queries),
-        "raw_backend_metrics": mean_metrics(raw_metrics),
-        "public_metrics": mean_metrics(public_metrics),
+        "raw_backend_metrics": mean_metrics([control["raw_metrics"] for control in controls]),
+        "public_metrics": mean_metrics([control["public_metrics"] for control in controls]),
         "per_query_controls": {
             "hybrid": {
                 "candidate_limit": _CANDIDATE_LIMIT,
@@ -299,6 +275,16 @@ def capture(
     return diagnostic, vectors_receipt
 
 
+def _input_state(
+    repo: Path, *, queries: Path, report: Path, index: Path
+) -> tuple[baseline_binding.TrialInputs, tuple[str, ...]]:
+    """Return what must not change while a capture runs."""
+    binding = baseline_binding.verify_baseline_inputs(
+        repo=repo, queries_path=queries, baseline_report_path=report
+    )
+    return binding, tuple(file_sha256(path) for path in (queries, report, index))
+
+
 def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True)
@@ -325,10 +311,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         validate_capture_output(vectors_output, repo=repo, protected=protected)
         if diagnostic_output == vectors_output:
             raise ValueError("diagnostic and vector outputs must be distinct")
-        before_binding = baseline_binding.verify_baseline_inputs(
-            repo=repo, queries_path=queries, baseline_report_path=report
-        )
-        before = (file_sha256(queries), file_sha256(report), file_sha256(index))
+        before = _input_state(repo, queries=queries, report=report, index=index)
         preflight_status = _require_ready_shared_daemon()
         diagnostic, vectors = capture(
             repo=repo,
@@ -337,11 +320,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             hybrid_index=index,
             query_vector=embed.embed_query,
         )
-        after = (file_sha256(queries), file_sha256(report), file_sha256(index))
-        after_binding = baseline_binding.verify_baseline_inputs(
-            repo=repo, queries_path=queries, baseline_report_path=report
-        )
-        if before != after or before_binding != after_binding:
+        if before != _input_state(repo, queries=queries, report=report, index=index):
             raise CaptureError("capture inputs changed; refusing to publish partial receipts")
     except (
         OSError,

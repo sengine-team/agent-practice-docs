@@ -14,6 +14,8 @@ from agent_practice_docs.core.type_defs import is_json_object, parse_json_object
 from scripts.manifest_checks import expect, json_list, json_object, validate_mcp_server
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from agent_practice_docs.core.type_defs import JsonObject
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,20 +63,8 @@ def _validate_source_plugins(errors: list[str]) -> None:
         "root Claude marketplace must not point at the whole repo",
         errors,
     )
-    _validate_manifest(
-        ROOT / ".codex-plugin" / "plugin.json",
-        plugin_root=ROOT,
-        expect_skills=True,
-        mode=None,
-        errors=errors,
-    )
-    _validate_manifest(
-        ROOT / ".claude-plugin" / "plugin.json",
-        plugin_root=ROOT,
-        expect_skills=False,
-        mode=None,
-        errors=errors,
-    )
+    for host in ("codex", "claude"):
+        _validate_manifest(ROOT, host=host, mode=None, errors=errors)
 
 
 def _dist_dir() -> Path:
@@ -104,24 +94,11 @@ def _validate_staged_marketplace(*, host: str, mode: str, errors: list[str]) -> 
     if host == "codex":
         marketplace = _read_json(target / ".agents" / "plugins" / "marketplace.json", errors)
         _validate_codex_marketplace(marketplace, target, errors)
-        _validate_manifest(
-            plugin_root / ".codex-plugin" / "plugin.json",
-            plugin_root=plugin_root,
-            expect_skills=True,
-            mode=mode,
-            errors=errors,
-        )
     else:
         marketplace = _read_json(target / ".claude-plugin" / "marketplace.json", errors)
         _validate_claude_marketplace(marketplace, target, errors)
-        _validate_manifest(
-            plugin_root / ".claude-plugin" / "plugin.json",
-            plugin_root=plugin_root,
-            expect_skills=False,
-            mode=mode,
-            errors=errors,
-        )
-    _validate_hook_payload(plugin_root, errors)
+    _validate_manifest(plugin_root, host=host, mode=mode, errors=errors)
+    _expect_files(plugin_root, REQUIRED_HOOK_FILES, "hook file", errors)
 
 
 def _first_marketplace_plugin(
@@ -166,13 +143,9 @@ def _validate_claude_marketplace(
 
 
 def _validate_manifest(
-    path: Path,
-    *,
-    plugin_root: Path,
-    expect_skills: bool,
-    mode: str | None,
-    errors: list[str],
+    plugin_root: Path, *, host: str, mode: str | None, errors: list[str]
 ) -> None:
+    path = plugin_root / f".{host}-plugin" / "plugin.json"
     manifest = _read_json(path, errors)
     if manifest is None:
         return
@@ -180,7 +153,7 @@ def _validate_manifest(
     expect(isinstance(manifest.get("version"), str), f"{path} version must be a string", errors)
     expect(isinstance(manifest.get("description"), str), f"{path} description missing", errors)
     validate_skill_payload(plugin_root, errors)
-    if expect_skills:
+    if host == "codex":
         expect(manifest.get("skills") == "./skills/", f"{path} must reference ./skills/", errors)
         expect((plugin_root / "skills").is_dir(), f"{plugin_root} missing skills directory", errors)
 
@@ -197,31 +170,23 @@ def _validate_manifest(
 
 def validate_skill_payload(plugin_root: Path, errors: list[str]) -> None:
     required_process_docs = extract_skill_process_docs(plugin_root, errors)
-    for relative_path in REQUIRED_SKILL_FILES:
-        expect(
-            (plugin_root / relative_path).is_file(),
-            f"{plugin_root} missing required skill payload {relative_path}",
-            errors,
-        )
+    _expect_files(plugin_root, REQUIRED_SKILL_FILES, "skill payload", errors)
     for relative_path in FORBIDDEN_PUBLIC_SKILL_FILES:
         expect(
             not (plugin_root / relative_path).is_file(),
             f"{plugin_root} forbidden public skill payload {relative_path}",
             errors,
         )
-    for relative_path in required_process_docs:
-        expect(
-            (plugin_root / relative_path).is_file(),
-            f"{plugin_root} missing required skill process doc {relative_path}",
-            errors,
-        )
+    _expect_files(plugin_root, required_process_docs, "skill process doc", errors)
 
 
-def _validate_hook_payload(plugin_root: Path, errors: list[str]) -> None:
-    for relative_path in REQUIRED_HOOK_FILES:
+def _expect_files(
+    plugin_root: Path, relative_paths: Iterable[str], kind: str, errors: list[str]
+) -> None:
+    for relative_path in relative_paths:
         expect(
             (plugin_root / relative_path).is_file(),
-            f"{plugin_root} missing required hook file {relative_path}",
+            f"{plugin_root} missing required {kind} {relative_path}",
             errors,
         )
 
@@ -231,7 +196,7 @@ def extract_skill_process_docs(plugin_root: Path, errors: list[str]) -> set[str]
     for relative_path in REQUIRED_SKILL_FILES:
         skill_path = plugin_root / relative_path
         if not skill_path.is_file():
-            # _validate_skill_payload will emit explicit missing-file errors.
+            # validate_skill_payload will emit explicit missing-file errors.
             continue
         text = skill_path.read_text(encoding="utf-8")
         references.update(

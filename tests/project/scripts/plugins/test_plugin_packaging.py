@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,6 +27,13 @@ SEMANTIC_UVX_FROM = f"agent-practice-docs[semantic] @ git+https://github.com/sen
 SEMANTIC_MCP_ARGS = ["--python", "3.13", "--from", SEMANTIC_UVX_FROM, "agent-practice-docs", "mcp"]
 MCP_STARTUP_TIMEOUT_SEC = 600
 MCP_TOOL_TIMEOUT_SEC = 600
+CLAUDE_CLIENT = plugin_spec.PluginBuildSpec(
+    host="claude",
+    mode="client",
+    local_source=ROOT,
+    repo_url="https://github.com/sengine-team/agent-practice-docs",
+    repo_ref=f"v{PLUGIN_VERSION}",
+)
 ENTRYPOINT_SKILL = "skills/using-agent-practice-docs/SKILL.md"
 
 
@@ -135,10 +143,10 @@ def test_repo_plugin_selects_distribution_independently_of_url(
     target = tmp_path / "codex-repo"
     repo_url = "https://example.com/renamed"
     build_plugin.build_plugin(
-        plugin_spec.PluginBuildSpec(
+        replace(
+            CLAUDE_CLIENT,
             host="codex",
             mode="repo",
-            local_source=ROOT,
             repo_url=repo_url,
             repo_ref=ref,
             distribution=override,
@@ -186,14 +194,8 @@ def test_client_mode_plugin_names_installed_entry_point(
         target = tmp_path / f"{host}-client"
         manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
         build_plugin.build_plugin(
-            plugin_spec.PluginBuildSpec(
-                host=host,
-                mode="client",
-                distribution=distribution,
-                local_source=ROOT,
-                repo_url="https://github.com/sengine-team/agent-practice-docs",
-                repo_ref=f"v{PLUGIN_VERSION}",
-                tool_bin_dir=str(tool_bin_dir),
+            replace(
+                CLAUDE_CLIENT, host=host, distribution=distribution, tool_bin_dir=str(tool_bin_dir)
             ),
             target=target,
         )
@@ -232,15 +234,7 @@ def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: 
     manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
 
     build_plugin.build_plugin(
-        plugin_spec.PluginBuildSpec(
-            host=host,
-            mode="client",
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref=f"v{PLUGIN_VERSION}",
-            tool_bin_dir=str(tool_bin_dir),
-            client_device="gpu",
-        ),
+        replace(CLAUDE_CLIENT, host=host, tool_bin_dir=str(tool_bin_dir), client_device="gpu"),
         target=target,
     )
 
@@ -307,14 +301,7 @@ def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Pa
 
     with pytest.raises(ValueError, match="client device must be one of cpu, gpu"):
         build_plugin.build_plugin(
-            plugin_spec.PluginBuildSpec(
-                host="claude",
-                mode="client",
-                local_source=ROOT,
-                repo_url="https://github.com/sengine-team/agent-practice-docs",
-                repo_ref=f"v{PLUGIN_VERSION}",
-                client_device="accelerator",
-            ),
+            replace(CLAUDE_CLIENT, client_device="accelerator"),
             target=target,
         )
 
@@ -331,14 +318,7 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
         ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
     ) as excinfo:
         build_plugin.build_plugin(
-            plugin_spec.PluginBuildSpec(
-                host="claude",
-                mode="client",
-                local_source=ROOT,
-                repo_url="https://github.com/sengine-team/agent-practice-docs",
-                repo_ref=f"v{PLUGIN_VERSION}",
-                tool_bin_dir=str(empty_bin_dir),
-            ),
+            replace(CLAUDE_CLIENT, tool_bin_dir=str(empty_bin_dir)),
             target=tmp_path / "claude-client",
         )
     assert "./install.sh client --host none" in str(excinfo.value)
@@ -354,13 +334,8 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
         ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
     ) as excinfo:
         build_plugin.build_plugin(
-            plugin_spec.PluginBuildSpec(
-                host="claude",
-                mode="local",
-                local_source=ROOT,
-                repo_url="https://github.com/sengine-team/agent-practice-docs",
-                repo_ref="v0.2.3",
-                local_bin_dir=str(empty_bin_dir),
+            replace(
+                CLAUDE_CLIENT, mode="local", repo_ref="v0.2.3", local_bin_dir=str(empty_bin_dir)
             ),
             target=tmp_path / "claude-local",
         )
@@ -381,14 +356,7 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
 
     target = tmp_path / f"claude-{mode}"
     build_plugin.build_plugin(
-        plugin_spec.PluginBuildSpec(
-            host="claude",
-            mode=mode,
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref=f"v{PLUGIN_VERSION}",
-            tool_bin_dir=tool_bin_dir,
-        ),
+        replace(CLAUDE_CLIENT, mode=mode, tool_bin_dir=tool_bin_dir),
         target=target,
     )
     manifest = load_json_object(

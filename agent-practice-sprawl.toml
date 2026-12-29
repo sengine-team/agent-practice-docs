@@ -49,7 +49,6 @@ loose = ["marketplace/plugins/writing-docs/skills/write-readably/scripts/*.py"]
 [[module]]
 name = "semantic-daemon-files"
 paths = [
-  "src/agent_practice_docs/semantic/daemon_client/versions.py",
   "src/agent_practice_docs/semantic/daemon_connect.py",
   "src/agent_practice_docs/semantic/daemon_files.py",
   "src/agent_practice_docs/semantic/daemon_framing.py",
@@ -66,7 +65,6 @@ capabilities = ["crypto", "network", "subprocess"]
 consumers = ["semantic-daemon-requests", "runtime-trials", "semantic-daemon-client", "semantic-embedding", "interfaces-cli", "interfaces-mcp", "semantic-daemon-shutdown"]
 may_import = ["core", "semantic", "query-budget"]
 public = [
-  "src/agent_practice_docs/semantic/daemon_client/versions.py",
   "src/agent_practice_docs/semantic/daemon_connect.py",
   "src/agent_practice_docs/semantic/daemon_files.py",
   "src/agent_practice_docs/semantic/daemon_framing.py",
@@ -82,9 +80,10 @@ name = "semantic-daemon-shutdown"
 paths = [
   "src/agent_practice_docs/semantic/daemon_client/recorded_process.py",
   "src/agent_practice_docs/semantic/daemon_client/shutdown.py",
+  "src/agent_practice_docs/semantic/daemon_client/versions.py",
 ]
 tests = ["tests/semantic/daemon_client/control/test_embed_daemon_kill.py", "tests/semantic/daemon_client/control/test_embed_daemon_stop_status.py"]
-owns = "Identify, stop, kill and reap the local embedding daemon."
+owns = "Recognise, stop, kill and reap the recorded embedding daemon, including one from another release."
 budget_lines = 1120
 reason = "Measured 974 nonblank source and test lines plus 15 percent."
 capabilities = ["subprocess"]
@@ -93,6 +92,7 @@ may_import = ["core", "semantic", "semantic-daemon-files", "semantic-daemon-requ
 public = [
   "src/agent_practice_docs/semantic/daemon_client/recorded_process.py",
   "src/agent_practice_docs/semantic/daemon_client/shutdown.py",
+  "src/agent_practice_docs/semantic/daemon_client/versions.py",
 ]
 exceptions = []
 

@@ -10,12 +10,7 @@ if TYPE_CHECKING:
     from agent_practice_docs.core.type_defs import JsonObject, JsonValue
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-MCP_STARTUP_TIMEOUT_SEC = 600
-
-
-MCP_TOOL_TIMEOUT_SEC = 600
+MCP_TIMEOUT_SEC = 600
 
 
 def validate_mcp_server(
@@ -28,16 +23,12 @@ def validate_mcp_server(
     arg_strings = [item for item in args if isinstance(item, str)]
     expect(len(arg_strings) == len(args), f"{path} MCP args must be strings", errors)
     _validate_mcp_env(server.get("env"), path, errors)
-    expect(
-        server.get("startup_timeout_sec") == MCP_STARTUP_TIMEOUT_SEC,
-        f"{path} MCP startup_timeout_sec must be {MCP_STARTUP_TIMEOUT_SEC}",
-        errors,
-    )
-    expect(
-        server.get("tool_timeout_sec") == MCP_TOOL_TIMEOUT_SEC,
-        f"{path} MCP tool_timeout_sec must be {MCP_TOOL_TIMEOUT_SEC}",
-        errors,
-    )
+    for name in ("startup_timeout_sec", "tool_timeout_sec"):
+        expect(
+            server.get(name) == MCP_TIMEOUT_SEC,
+            f"{path} MCP {name} must be {MCP_TIMEOUT_SEC}",
+            errors,
+        )
     if command == "uv":
         # `uv run --project <checkout>` runs the working tree and holds the uv cache lock.
         errors.append(f"{path} MCP command must not be uv; launch an installed entry point")

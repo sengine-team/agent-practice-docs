@@ -211,9 +211,8 @@ def run_evaluation(
         )
         for mode in selected_modes
     }
-    document_paths_after = discover_document_paths(resolved_repo, config)
-    corpus_after = build_corpus_manifest(resolved_repo, document_paths_after)
-    ensure_corpus_unchanged(corpus_before, corpus_after)
+    current_paths = discover_document_paths(resolved_repo, config)
+    ensure_corpus_unchanged(corpus_before, build_corpus_manifest(resolved_repo, current_paths))
     ensure_dataset_unchanged(dataset_before, read_dataset_bytes(resolved_queries_path))
     ensure_configuration_unchanged(
         configuration_before, build_configuration_manifest(resolved_repo)
@@ -260,9 +259,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not resolved_repo.is_dir():
             raise ValueError(f"--repo must be an existing directory: {args.repo}")
         validate_output_destination(
-            output=args.output,
-            repo=resolved_repo,
-            queries_path=args.queries,
+            output=args.output, repo=resolved_repo, queries_path=args.queries
         )
         report = run_evaluation(
             repo=resolved_repo,

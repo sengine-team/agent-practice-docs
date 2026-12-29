@@ -23,15 +23,13 @@ from scripts.plugin_mcp import (
 )
 from scripts.plugin_payload import (
     copy_payload,
+    manifest_path,
     plugin_root_in,
     read_json,
     write_json,
     write_manifests,
 )
-from scripts.plugin_runtime import (
-    LOCAL_BIN_DIR_ENV,
-    RUNTIME_ROOT_ENV,
-)
+from scripts.plugin_runtime import LOCAL_BIN_DIR_ENV, RUNTIME_ROOT_ENV
 from scripts.plugin_spec import DEFAULT_WHEEL_DIR, ROOT, PluginBuildSpec
 from scripts.plugin_version import plugin_version, release_pin
 
@@ -184,20 +182,12 @@ def build_plugin(spec: PluginBuildSpec, *, target: Path) -> None:
 def _rewrite_snapshot_version(spec: PluginBuildSpec, *, target: Path, content_digest: str) -> None:
     if spec.mode == "repo":
         return
-    plugin_root = plugin_root_in(target, spec.host)
-    manifest_dir = (
-        ".antigravity-plugin"
-        if spec.host == "agy"
-        else ".claude-plugin"
-        if spec.host in {"claude", "grok"}
-        else ".codex-plugin"
-    )
-    manifest_path = plugin_root / manifest_dir / "plugin.json"
-    manifest = read_json(manifest_path)
+    path = manifest_path(plugin_root_in(target, spec.host), spec.host)
+    manifest = read_json(path)
     manifest["version"] = plugin_version(
         mode=spec.mode, repo_ref=spec.repo_ref, cachebuster=content_digest[:16]
     )
-    write_json(manifest_path, manifest)
+    write_json(path, manifest)
 
 
 def _prepare_target(target: Path) -> None:
