@@ -145,10 +145,7 @@ class ScanResult:
 
 
 def scan_document(
-    file: Path,
-    source: bytes,
-    contract: Path | None,
-    options: CheckOptions,
+    file: Path, source: bytes, contract: Path | None, options: CheckOptions
 ) -> ScanResult:
     """Scan one document and build the JSON that ``scan --format json`` prints."""
 
@@ -187,12 +184,9 @@ def scan_document(
             if paths is not None and repo is not None
             else []
         ),
-        **(
-            {"git_references": [asdict(ref) for ref in git_references]}
-            if git_repo is not None
-            else {}
-        ),
     }
+    if git_repo is not None:
+        data["git_references"] = [asdict(ref) for ref in git_references]
     eligibility = assess_editor_eligibility(scope, evidence.metrics, path=file, repo=repo)
     return ScanResult(
         evidence,

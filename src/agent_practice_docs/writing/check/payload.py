@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from hashlib import sha256
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
@@ -22,6 +22,7 @@ from agent_practice_docs.writing.check.report import (
     repo_config,
     scan_document,
 )
+from agent_practice_docs.writing.scan.eligibility import EditorEligibility
 from agent_practice_docs.writing.standard import (
     FrozenRegion,
     compute_frozen_regions,
@@ -34,7 +35,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.writing.scan.eligibility import EditorEligibility
 
 __all__ = [
     "RULE_NAMES",
@@ -145,14 +145,7 @@ def _as_json(value: object) -> JsonObject:
 
 def region_json(region: FrozenRegion) -> dict[str, object]:
     """Serialize one frozen region for the CLI and MCP surfaces."""
-    return {
-        "kind": region.kind,
-        "line_start": region.line_start,
-        "line_end": region.line_end,
-        "slug": region.slug,
-        "reason": region.reason,
-        "linked_from": list(region.linked_from),
-    }
+    return {**asdict(region), "linked_from": list(region.linked_from)}
 
 
 def file_frozen_regions(
@@ -185,10 +178,7 @@ def _finding_json(finding: dict[str, object]) -> dict[str, object]:
     return {
         "rule": rule,
         "rule_name": RULE_NAMES.get(rule, rule),
-        "line": finding["line"],
-        "column": finding["column"],
-        "end_line": finding["end_line"],
-        "end_column": finding["end_column"],
+        **{key: finding[key] for key in ("line", "column", "end_line", "end_column")},
         "context": "table-cell" if finding.get("context") == "table" else "prose",
         "evidence": finding["evidence"],
         "message": finding["message"],
@@ -222,24 +212,19 @@ def _group_json(group: dict[str, object]) -> dict[str, object]:
     }
 
 
+_ELIGIBLE = EditorEligibility(
+    eligible=True,
+    status="eligible",
+    reasons=(),
+    doc_kind=None,
+    code_table_ratio=0.0,
+    checklist_ratio=0.0,
+)
+
+
 def _eligibility_json(eligibility: EditorEligibility | None) -> dict[str, object]:
-    if eligibility is None:
-        return {
-            "eligible": True,
-            "status": "eligible",
-            "reasons": [],
-            "doc_kind": None,
-            "code_table_ratio": 0.0,
-            "checklist_ratio": 0.0,
-        }
-    return {
-        "eligible": eligibility.eligible,
-        "status": eligibility.status,
-        "reasons": list(eligibility.reasons),
-        "doc_kind": eligibility.doc_kind,
-        "code_table_ratio": eligibility.code_table_ratio,
-        "checklist_ratio": eligibility.checklist_ratio,
-    }
+    found = eligibility or _ELIGIBLE
+    return {**asdict(found), "reasons": list(found.reasons)}
 
 
 def _first_place(reference: dict[str, object]) -> tuple[int, int]:

@@ -115,12 +115,7 @@ def _collect(
 
 
 def linked_headings(
-    file: Path,
-    source: bytes,
-    repo: Path | None,
-    cfg: Config,
-    *,
-    link_sources: Sequence[Path] = (),
+    file: Path, source: bytes, repo: Path | None, cfg: Config, *, link_sources: Sequence[Path] = ()
 ) -> InboundLinks:
     """Return the headings of ``file`` that any link source names by fragment.
 
@@ -134,12 +129,7 @@ def linked_headings(
 
 
 def lenient_linked_headings(
-    file: Path,
-    source: bytes,
-    repo: Path | None,
-    cfg: Config,
-    *,
-    link_sources: Sequence[Path] = (),
+    file: Path, source: bytes, repo: Path | None, cfg: Config, *, link_sources: Sequence[Path] = ()
 ) -> InboundLinks:
     """Like ``linked_headings``, but read a document that it refuses.
 
@@ -150,12 +140,7 @@ def lenient_linked_headings(
 
 
 def inbound_fragments(
-    file: Path,
-    source: bytes,
-    repo: Path | None,
-    cfg: Config,
-    *,
-    link_sources: Sequence[Path] = (),
+    file: Path, source: bytes, repo: Path | None, cfg: Config, *, link_sources: Sequence[Path] = ()
 ) -> frozenset[str]:
     """Return every fragment a link source names in ``file``, matched or not.
 
