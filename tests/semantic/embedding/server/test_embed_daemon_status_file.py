@@ -106,7 +106,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     assert isinstance(idle["written_at"], float)
     assert isinstance(idle["written_at_iso"], str)
 
-    # loading: the transition write fires from _start_loader after _loader_lock is released.
+    # loading: the transition write fires from start_loading after the loader lock is released.
     host.start_loading()
     loading = wait_for_state("loading")
     assert loading["resident"] is False

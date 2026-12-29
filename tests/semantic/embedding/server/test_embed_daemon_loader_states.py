@@ -146,6 +146,7 @@ def test_reaper_unloads_after_short_idle(
     assert host.loader_state()[0] == "ready"
 
     # A real reaper thread with a tiny idle budget should unload without any embed activity.
+    host.model_idle_sec = 0.05
     stop = threading.Event()
     reaper = threading.Thread(target=housekeeping.watch_idle, args=(host, stop), daemon=True)
     reaper.start()
