@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import mcp_startup_smoke
+from scripts import mcp_startup_smoke, smoke_assertions, smoke_manifest
 
 ROOT_SRC = Path(__file__).resolve().parents[3] / "src"
 
@@ -50,9 +50,9 @@ def test_find_hit_assertion_uses_configured_expected_path() -> None:
         }
     }
 
-    mcp_startup_smoke.assert_find_hits(result, ["docs/self.md"])
+    smoke_assertions.assert_find_hits(result, ["docs/self.md"])
     with pytest.raises(RuntimeError, match=r"docs/missing\.md"):
-        mcp_startup_smoke.assert_find_hits(result, ["docs/missing.md"])
+        smoke_assertions.assert_find_hits(result, ["docs/missing.md"])
 
 
 @pytest.mark.parametrize(
@@ -73,7 +73,7 @@ def test_find_hit_assertion_rejects_ambiguous_retrieval_metadata(
     }
 
     with pytest.raises((RuntimeError, TypeError), match=r"backend|degraded|healthy"):
-        mcp_startup_smoke.assert_find_hits(result, [])
+        smoke_assertions.assert_find_hits(result, [])
 
 
 def test_find_hit_assertion_accepts_concrete_degradation_reason() -> None:
@@ -90,7 +90,7 @@ def test_find_hit_assertion_accepts_concrete_degradation_reason() -> None:
         }
     }
 
-    mcp_startup_smoke.assert_find_hits(result, [])
+    smoke_assertions.assert_find_hits(result, [])
 
 
 def test_status_assertion_requires_expected_backend_and_embeddings() -> None:
@@ -104,11 +104,11 @@ def test_status_assertion_requires_expected_backend_and_embeddings() -> None:
         "structuredContent": {"result": {"backend": "hybrid", "embeddings_available": False}}
     }
 
-    mcp_startup_smoke.assert_status(hybrid, "hybrid")
+    smoke_assertions.assert_status(hybrid, "hybrid")
     with pytest.raises(RuntimeError, match="expected backend 'hybrid'"):
-        mcp_startup_smoke.assert_status(lexical, "hybrid")
+        smoke_assertions.assert_status(lexical, "hybrid")
     with pytest.raises(RuntimeError, match="embeddings_available=true"):
-        mcp_startup_smoke.assert_status(hybrid_without_embeddings, "hybrid")
+        smoke_assertions.assert_status(hybrid_without_embeddings, "hybrid")
 
 
 def test_tool_call_payloads_include_explicit_repo(tmp_path: Path) -> None:
@@ -116,20 +116,20 @@ def test_tool_call_payloads_include_explicit_repo(tmp_path: Path) -> None:
 
     assert "agent_practice_docs_search" in mcp_startup_smoke.EXPECTED_TOOLS
     assert "find_docs" not in mcp_startup_smoke.EXPECTED_TOOLS
-    assert mcp_startup_smoke.find_docs_tool_args("needle", 5, repo) == {
+    assert smoke_assertions.find_docs_tool_args("needle", 5, repo) == {
         "query": "needle",
         "limit": 5,
         "repo": str(repo),
     }
-    assert mcp_startup_smoke.status_tool_args(repo) == {"repo": str(repo)}
+    assert smoke_assertions.status_tool_args(repo) == {"repo": str(repo)}
 
 
 def test_tool_call_payloads_omit_repo_when_not_configured() -> None:
-    assert mcp_startup_smoke.find_docs_tool_args("needle", 5, None) == {
+    assert smoke_assertions.find_docs_tool_args("needle", 5, None) == {
         "query": "needle",
         "limit": 5,
     }
-    assert mcp_startup_smoke.status_tool_args(None) == {}
+    assert smoke_assertions.status_tool_args(None) == {}
 
 
 def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> None:
@@ -155,7 +155,7 @@ def test_load_mcp_command_reads_startup_and_tool_timeouts(tmp_path: Path) -> Non
         encoding="utf-8",
     )
 
-    command = mcp_startup_smoke.load_mcp_command(manifest)
+    command = smoke_manifest.load_mcp_command(manifest)
 
     assert command.command == "uvx"
     assert command.args == ["--from", "agent-practice-docs[semantic]", "agent-practice-docs", "mcp"]
@@ -185,7 +185,7 @@ def test_load_mcp_command_reads_manifest_env(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    command = mcp_startup_smoke.load_mcp_command(manifest)
+    command = smoke_manifest.load_mcp_command(manifest)
 
     assert command.env == {
         "AGENT_PRACTICE_DOCS_SEMANTIC_MODE": "daemon",
@@ -211,7 +211,7 @@ def test_load_mcp_command_defaults_env_to_empty_when_absent(tmp_path: Path) -> N
         encoding="utf-8",
     )
 
-    command = mcp_startup_smoke.load_mcp_command(manifest)
+    command = smoke_manifest.load_mcp_command(manifest)
 
     assert command.env == {}
 
@@ -236,7 +236,7 @@ def test_load_mcp_command_rejects_non_string_env_values(tmp_path: Path) -> None:
     )
 
     with pytest.raises(TypeError, match="env must be a string"):
-        mcp_startup_smoke.load_mcp_command(manifest)
+        smoke_manifest.load_mcp_command(manifest)
 
 
 def test_merge_env_layers_manifest_over_ambient_and_manifest_wins(
@@ -281,7 +281,7 @@ def test_manifest_env_reaches_built_stdio_server_parameters(
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "local")
 
-    command = mcp_startup_smoke.McpCommand(
+    command = smoke_manifest.McpCommand(
         command="uvx",
         args=["agent-practice-docs", "mcp"],
         startup_timeout_sec=30,
@@ -310,8 +310,8 @@ def test_status_backend_extracts_backend_and_embeddings_flag() -> None:
         "structuredContent": {"result": {"backend": "lexical", "embeddings_available": False}}
     }
 
-    assert mcp_startup_smoke.status_backend(hybrid) == ("hybrid", True)
-    assert mcp_startup_smoke.status_backend(lexical) == ("lexical", False)
+    assert smoke_assertions.status_backend(hybrid) == ("hybrid", True)
+    assert smoke_assertions.status_backend(lexical) == ("lexical", False)
 
 
 def test_mcp_startup_smoke_accepts_repo_and_runs_in_non_git_cwd(
@@ -444,8 +444,8 @@ def test_exception_group_failure_reports_nested_error(
             [RuntimeError("expected backend 'hybrid'; got 'lexical'")],
         )
 
-    def fake_load_mcp_command(_manifest: Path) -> mcp_startup_smoke.McpCommand:
-        return mcp_startup_smoke.McpCommand("cmd", [], 30, 30)
+    def fake_load_mcp_command(_manifest: Path) -> smoke_manifest.McpCommand:
+        return smoke_manifest.McpCommand("cmd", [], 30, 30)
 
     monkeypatch.setattr(
         mcp_startup_smoke,
@@ -483,8 +483,8 @@ def test_base_exception_group_failure_reports_nested_error(
             [RuntimeError("expected backend 'hybrid'; got 'lexical'"), SmokeBaseError("stop")],
         )
 
-    def fake_load_mcp_command(_manifest: Path) -> mcp_startup_smoke.McpCommand:
-        return mcp_startup_smoke.McpCommand("cmd", [], 30, 30)
+    def fake_load_mcp_command(_manifest: Path) -> smoke_manifest.McpCommand:
+        return smoke_manifest.McpCommand("cmd", [], 30, 30)
 
     monkeypatch.setattr(
         mcp_startup_smoke,

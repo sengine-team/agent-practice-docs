@@ -9,15 +9,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-from scripts.build_plugin import (
-    DEFAULT_RUNTIME_ROOT,
+from scripts.plugin_runtime import (
+    LOCAL_BIN_DIR_ENV,
     PLUGIN_NAME,
-    ROOT,
     RUNTIME_MARKER,
+    RUNTIME_ROOT_ENV,
     local_entry_point,
     outside_checkout,
     resolve_tool_bin_dir,
 )
+from scripts.plugin_spec import ROOT
 
 
 def _cli_link() -> Path:
@@ -49,8 +50,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("install", "uninstall", "acp"))
     args = parser.parse_args()
-    local_bin_dir = os.environ.get("AGENT_PRACTICE_DOCS_LOCAL_BIN_DIR")
-    runtime_root = os.environ.get("AGENT_PRACTICE_DOCS_RUNTIME_ROOT") or DEFAULT_RUNTIME_ROOT
+    local_bin_dir = os.environ.get(LOCAL_BIN_DIR_ENV)
+    runtime_root = os.environ.get(RUNTIME_ROOT_ENV)
     try:
         if args.action == "uninstall":
             _remove_link(_cli_link(), local_bin_dir)

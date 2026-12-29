@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts import plugin_registration
+from scripts import host_cli, plugin_registration
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -30,7 +30,7 @@ def _stub_run(
             args=(), returncode=0, stdout=handler(command), stderr=""
         )
 
-    monkeypatch.setattr(plugin_registration, "_run", fake_run)
+    monkeypatch.setattr(host_cli, "run", fake_run)
     return calls
 
 

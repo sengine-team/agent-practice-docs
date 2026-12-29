@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import build_plugin
+from scripts import build_plugin, plugin_spec
 from tests.conftest import json_list, json_object, json_string, load_json_object
 from tests.project.install_support import (
     CLAUDE_PLUGIN_LIST_TEMPLATE,
@@ -430,14 +430,15 @@ def test_build_plugin_uses_configured_socket_directory(
 
     target = tmp_path / "codex-client"
     build_plugin.build_plugin(
-        host="codex",
-        mode="client",
+        plugin_spec.PluginBuildSpec(
+            host="codex",
+            mode="client",
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
+            repo_ref="v0.14.0",
+            tool_bin_dir=str(tool_bin_dir),
+        ),
         target=target,
-        local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agent-practice-docs",
-        repo_ref="v0.14.0",
-        tool_bin_dir=str(tool_bin_dir),
-        cachebuster=None,
     )
 
     manifest = load_json_object(

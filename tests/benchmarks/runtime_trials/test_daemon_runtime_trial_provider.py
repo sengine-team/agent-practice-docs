@@ -99,20 +99,14 @@ def test_default_child_launcher_survives_creating_thread_exit(tmp_path: Path) ->
     child_pid: int | None = None
     supervisor = launched[0]
     try:
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and child_pid is None:
-            if child_pid_file.exists():
-                child_pid = int(child_pid_file.read_text(encoding="utf-8"))
-            else:
-                time.sleep(0.01)
+        child_pid = _wait_for_child_pid(child_pid_file)
         assert child_pid is not None, "invented child did not start"
         assert not _process_has_exited(child_pid)
 
         supervisor.terminate()
         supervisor.wait(timeout=3.0)
-        deadline = time.monotonic() + 2.0
-        while time.monotonic() < deadline and not _process_has_exited(child_pid):
-            time.sleep(0.01)
+        _wait_for_exit(child_pid)
+
         assert _process_has_exited(child_pid)
     finally:
         if supervisor.poll() is None:
@@ -130,6 +124,22 @@ def _process_has_exited(pid: int) -> bool:
     except (FileNotFoundError, ProcessLookupError):
         return True
     return len(fields) > 2 and fields[2] == "Z"
+
+
+def _wait_for_child_pid(pid_file: Path) -> int | None:
+    """Return the pid the invented child wrote, or None if it did not appear in time."""
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline:
+        if pid_file.exists():
+            return int(pid_file.read_text(encoding="utf-8"))
+        time.sleep(0.01)
+    return None
+
+
+def _wait_for_exit(pid: int) -> None:
+    deadline = time.monotonic() + 2.0
+    while time.monotonic() < deadline and not _process_has_exited(pid):
+        time.sleep(0.01)
 
 
 def _parent_death_signals() -> list[signal.Signals]:

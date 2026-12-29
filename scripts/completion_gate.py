@@ -95,9 +95,13 @@ def _string_env(value: object) -> dict[str, str] | None:
 
 def _json_object(path: Path) -> dict[str, object] | None:
     try:
-        raw: object = json.loads(path.read_text(encoding="utf-8"))
+        return _parsed_object(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def _parsed_object(text: str) -> dict[str, object] | None:
+    raw: object = json.loads(text)
     return _string_keyed_dict(raw)
 
 
@@ -211,28 +215,22 @@ def run_gate(
         "--blocking-only",
     ]
     _, out = run_agent_practice_docs(args)
+    return _verdict(out)
+
+
+def _verdict(out: str) -> GateResult:
+    """Judge the JSON that ``check --blocking-only`` printed."""
     try:
-        raw_payload: object = json.loads(out or "{}")
+        payload = _parsed_object(out or "{}")
     except json.JSONDecodeError:
         return GateResult(
             block=False, reason="agent-practice-docs check produced no JSON; gate skipped"
         )
-    payload = _string_keyed_dict(raw_payload)
     if payload is None:
         return GateResult(
             block=False, reason="agent-practice-docs check JSON was not a JSON object; gate skipped"
         )
-    baseline_issues = _string_keyed_dict(payload.get("baseline_issues")) or {}
-    new_issues_raw = baseline_issues.get("new")
-    new_issues = cast("list[object]", new_issues_raw) if isinstance(new_issues_raw, list) else []
-    new_types: list[str] = []
-    for issue_raw in new_issues:
-        issue = _string_keyed_dict(issue_raw)
-        if issue is None:
-            continue
-        issue_type = issue.get("type")
-        if isinstance(issue_type, str):
-            new_types.append(issue_type)
+    new_types = _new_issue_types(payload)
     blocking = [t for t in new_types if t in _BLOCKING_TYPES]
     advisories = [t for t in new_types if t not in _BLOCKING_TYPES]
     if blocking:
@@ -240,6 +238,15 @@ def run_gate(
             block=True, reason=f"new dangling reference(s): {blocking}", new_advisories=advisories
         )
     return GateResult(block=False, new_advisories=advisories)
+
+
+def _new_issue_types(payload: Mapping[str, object]) -> list[str]:
+    baseline_issues = _string_keyed_dict(payload.get("baseline_issues")) or {}
+    new_issues_raw = baseline_issues.get("new")
+    new_issues = cast("list[object]", new_issues_raw) if isinstance(new_issues_raw, list) else []
+    issues = (_string_keyed_dict(issue_raw) for issue_raw in new_issues)
+    types = (issue.get("type") for issue in issues if issue is not None)
+    return [issue_type for issue_type in types if isinstance(issue_type, str)]
 
 
 def _plugin_root() -> Path:

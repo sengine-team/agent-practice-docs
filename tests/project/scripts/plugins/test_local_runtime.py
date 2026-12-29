@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import build_plugin
+from scripts import build_plugin, plugin_runtime, plugin_spec
 from tests.conftest import json_object, json_string, load_json_object
 from tests.project.install_support import ROOT
 
@@ -33,21 +33,28 @@ def _set_message(checkout: Path, message: str) -> None:
     (package / "__init__.py").write_text(code, encoding="utf-8")
 
 
-def _build_local(target: Path, checkout: Path, **paths: str) -> Path:
-    build_plugin.build_plugin(
+def _build_local(
+    target: Path,
+    checkout: Path,
+    *,
+    local_bin_dir: str | None = None,
+    runtime_root: str | None = None,
+) -> Path:
+    spec = plugin_spec.PluginBuildSpec(
         host="claude",
         mode="local",
-        target=target,
         local_source=checkout,
         repo_url=build_plugin.DEFAULT_REPO_URL,
         repo_ref="v0.2.3",
         cachebuster="test",
-        **paths,
+        local_bin_dir=local_bin_dir,
+        runtime_root=runtime_root,
     )
+    build_plugin.build_plugin(spec, target=target)
     manifest = target / "plugins" / "agent-practice-docs" / ".claude-plugin" / "plugin.json"
     assert str(checkout.resolve()) not in manifest.read_text(encoding="utf-8")
     server = json_object(
-        json_object(load_json_object(manifest)["mcpServers"])[build_plugin.PLUGIN_NAME]
+        json_object(load_json_object(manifest)["mcpServers"])[plugin_runtime.PLUGIN_NAME]
     )
     return Path(json_string(server["command"]))
 
@@ -70,7 +77,7 @@ def test_local_mode_names_a_runtime_copy_outside_the_checkout(
     root = tmp_path / "runtimes"
 
     first = _build_local(tmp_path / "one", checkout, runtime_root=str(root))
-    assert str(first).startswith(str(root.resolve() / build_plugin.RUNTIME_PREFIX))
+    assert str(first).startswith(str(root.resolve() / plugin_runtime.RUNTIME_PREFIX))
     assert not [p for p in first.parents[1].glob("lib/*/site-packages/**/*") if p.is_symlink()]
 
     # Editing the checkout changes neither the running copy nor the plugin that names it.

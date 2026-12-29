@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import build_plugin
+from scripts import plugin_runtime
 from tests.conftest import json_object, json_string
 from tests.project.install_support import PROJECT_VERSION, ROOT, minimal_shell_path
 
@@ -308,7 +308,7 @@ def test_install_script_default_python_pin_matches_build_plugin_uvx_python() -> 
         r'AGENT_PRACTICE_DOCS_PYTHON="\$\{AGENT_PRACTICE_DOCS_PYTHON:-([^}]+)\}"', script
     )
     assert match is not None, "install.sh must define a AGENT_PRACTICE_DOCS_PYTHON default"
-    assert match.group(1) == build_plugin.UVX_PYTHON
+    assert match.group(1) == plugin_runtime.UVX_PYTHON
 
 
 def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None:
@@ -322,7 +322,7 @@ def test_install_script_client_uv_tool_install_pins_python_interpreter() -> None
         text=True,
     )
     assert (
-        f"--reinstall --link-mode copy --python {build_plugin.UVX_PYTHON} --find-links"
+        f"--reinstall --link-mode copy --python {plugin_runtime.UVX_PYTHON} --find-links"
         in default_result.stdout
     )
 

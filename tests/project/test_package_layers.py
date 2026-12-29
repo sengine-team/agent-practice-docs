@@ -85,13 +85,16 @@ def _imports(source_dir: Path, path: Path) -> Iterator[_Import]:
             for alias in node.names:
                 yield _Import(path, node.lineno, alias.name)
         elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                base = package[: len(package) - (node.level - 1)]
-                module = ".".join([*base, *([node.module] if node.module else [])])
-            else:
-                module = node.module or ""
+            module = _from_module(node, package)
             for alias in node.names:
                 yield _Import(path, node.lineno, f"{module}.{alias.name}")
+
+
+def _from_module(node: ast.ImportFrom, package: list[str]) -> str:
+    if not node.level:
+        return node.module or ""
+    base = package[: len(package) - (node.level - 1)]
+    return ".".join([*base, *([node.module] if node.module else [])])
 
 
 def _is_subpackage(source_dir: Path, name: str) -> bool:
@@ -121,34 +124,42 @@ def _layer_violations(source_dir: Path) -> list[str]:
         owner = _owner(source_dir, path)
         if owner is None or owner == "writing":
             continue
-        own_parts = _module_parts(source_dir, path)
-        own_module = ".".join(own_parts)
+        own_module = ".".join(_module_parts(source_dir, path))
         for imp in _imports(source_dir, path):
             where = f"{path.relative_to(source_dir).as_posix()}:{imp.lineno} imports {imp.target}"
-            target_pkg = _classify(source_dir, imp.target)
-            if target_pkg in LAYERS and LAYERS[target_pkg] > LAYERS[owner]:
-                found.append(f"{where} (layer {LAYERS[owner]} imports layer {LAYERS[target_pkg]})")
-            if (
-                owner == "workflows"
-                and _is_under(imp.target, PROMOTION)
-                and not _is_under(own_module, PROMOTION)
-            ):
-                found.append(f"{where} (workflows outside promotion import promotion)")
-            if (
-                owner == "workflows"
-                and _is_under(imp.target, MEMORY)
-                and not _is_under(own_module, PROMOTION)
-            ):
-                found.append(f"{where} (workflows outside promotion import memory)")
-            if _is_under(own_module, f"{PACKAGE}.interfaces.mcp") and _is_under(imp.target, CLI):
-                found.append(f"{where} (mcp imports cli)")
-            semantic = _semantic_side_violation(own_module, imp.target)
-            if semantic is not None:
-                found.append(f"{where} ({semantic})")
-            split = _split_half_violation(own_module, imp.target)
-            if split is not None:
-                found.append(f"{where} ({split})")
+            reasons = (
+                _upward_violation(source_dir, owner, imp.target),
+                _workflows_violation(own_module, imp.target),
+                _interface_violation(own_module, imp.target),
+                _semantic_side_violation(own_module, imp.target),
+                _split_half_violation(own_module, imp.target),
+            )
+            found.extend(f"{where} ({reason})" for reason in reasons if reason is not None)
     return found
+
+
+def _upward_violation(source_dir: Path, owner: str, target: str) -> str | None:
+    target_pkg = _classify(source_dir, target)
+    if target_pkg in LAYERS and LAYERS[target_pkg] > LAYERS[owner]:
+        return f"layer {LAYERS[owner]} imports layer {LAYERS[target_pkg]}"
+    return None
+
+
+def _workflows_violation(own_module: str, target: str) -> str | None:
+    """Only ``workflows.promotion`` may import promotion or memory."""
+    if not _is_under(own_module, f"{PACKAGE}.workflows") or _is_under(own_module, PROMOTION):
+        return None
+    if _is_under(target, PROMOTION):
+        return "workflows outside promotion import promotion"
+    if _is_under(target, MEMORY):
+        return "workflows outside promotion import memory"
+    return None
+
+
+def _interface_violation(own_module: str, target: str) -> str | None:
+    if _is_under(own_module, f"{PACKAGE}.interfaces.mcp") and _is_under(target, CLI):
+        return "mcp imports cli"
+    return None
 
 
 def _split_half_violation(own_module: str, target: str) -> str | None:
@@ -390,20 +401,24 @@ def _bound_modules(tree: ast.Module) -> dict[str, str]:
     bound: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            for alias in node.names:
-                if not alias.name.startswith(PACKAGE):
-                    continue
-                if alias.asname:
-                    bound[alias.asname] = alias.name
-                else:
-                    bound[PACKAGE] = PACKAGE
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            if not _is_module(node.module):
-                continue
-            for alias in node.names:
-                if _is_module(f"{node.module}.{alias.name}"):
-                    bound[alias.asname or alias.name] = f"{node.module}.{alias.name}"
+            bound.update(_import_bindings(node))
+        elif isinstance(node, ast.ImportFrom):
+            bound.update(_from_bindings(node))
     return bound
+
+
+def _import_bindings(node: ast.Import) -> Iterator[tuple[str, str]]:
+    for alias in node.names:
+        if alias.name.startswith(PACKAGE):
+            yield (alias.asname, alias.name) if alias.asname else (PACKAGE, PACKAGE)
+
+
+def _from_bindings(node: ast.ImportFrom) -> Iterator[tuple[str, str]]:
+    if node.level or not node.module or not _is_module(node.module):
+        return
+    for alias in node.names:
+        if _is_module(f"{node.module}.{alias.name}"):
+            yield alias.asname or alias.name, f"{node.module}.{alias.name}"
 
 
 def _resolve(node: ast.expr, bound: dict[str, str]) -> str | None:
@@ -486,34 +501,55 @@ def _call_misses(call: ast.Call, bound: dict[str, str]) -> list[str]:
     if not call.args and not call.keywords:
         return []
     new_ok = _keyword_false(call, "raising") or _keyword_true(call, "create")
-    first = call.args[0] if call.args else None
-    second = _string(call.args[1]) if len(call.args) > 1 else None
-    dotted = _string(first) if first is not None else None
     # monkeypatch.setattr / delattr on any receiver (``monkeypatch.context()`` bindings too).
-    if isinstance(func, ast.Attribute) and func.attr in {"setattr", "delattr"} and first:
-        if dotted is not None:
-            return _dotted_target(dotted, new_ok=new_ok)
-        if second is not None:
-            return _attr_target(first, second, bound, new_ok=new_ok)
-        return []
+    if isinstance(func, ast.Attribute) and func.attr in {"setattr", "delattr"} and call.args:
+        return _setattr_misses(call, bound, new_ok=new_ok)
     # patch("a.b.name")
     if _is_patch(func):
+        dotted = _first_string(call)
         return _dotted_target(dotted, new_ok=new_ok) if dotted is not None else []
-    if isinstance(func, ast.Attribute) and _is_patch(func.value) and first:
-        if func.attr == "object" and second is not None:
-            return _attr_target(first, second, bound, new_ok=new_ok)
-        if func.attr == "dict" and dotted is not None:
-            return _dotted_target(dotted, new_ok=False)
-        if func.attr == "multiple":
-            names = [k.arg for k in call.keywords if k.arg and k.arg not in _PATCH_OPTIONS]
-            if dotted is not None:
-                if not dotted.startswith(PACKAGE):
-                    return []
-                return [
-                    f"{dotted}.{n}" for n in names if not new_ok and _dotted_miss(f"{dotted}.{n}")
-                ]
-            return [m for n in names for m in _attr_target(first, n, bound, new_ok=new_ok)]
+    if isinstance(func, ast.Attribute) and _is_patch(func.value) and call.args:
+        return _patch_method_misses(func.attr, call, bound, new_ok=new_ok)
     return []
+
+
+def _first_string(call: ast.Call) -> str | None:
+    return _string(call.args[0]) if call.args else None
+
+
+def _setattr_misses(call: ast.Call, bound: dict[str, str], *, new_ok: bool) -> list[str]:
+    dotted = _first_string(call)
+    if dotted is not None:
+        return _dotted_target(dotted, new_ok=new_ok)
+    second = _string(call.args[1]) if len(call.args) > 1 else None
+    if second is None:
+        return []
+    return _attr_target(call.args[0], second, bound, new_ok=new_ok)
+
+
+def _patch_method_misses(
+    method: str, call: ast.Call, bound: dict[str, str], *, new_ok: bool
+) -> list[str]:
+    """Check ``patch.object``, ``patch.dict`` and ``patch.multiple``."""
+    second = _string(call.args[1]) if len(call.args) > 1 else None
+    dotted = _first_string(call)
+    if method == "object" and second is not None:
+        return _attr_target(call.args[0], second, bound, new_ok=new_ok)
+    if method == "dict" and dotted is not None:
+        return _dotted_target(dotted, new_ok=False)
+    if method == "multiple":
+        return _multiple_misses(call, bound, new_ok=new_ok)
+    return []
+
+
+def _multiple_misses(call: ast.Call, bound: dict[str, str], *, new_ok: bool) -> list[str]:
+    names = [k.arg for k in call.keywords if k.arg and k.arg not in _PATCH_OPTIONS]
+    dotted = _first_string(call)
+    if dotted is None:
+        return [m for n in names for m in _attr_target(call.args[0], n, bound, new_ok=new_ok)]
+    if not dotted.startswith(PACKAGE) or new_ok:
+        return []
+    return [f"{dotted}.{n}" for n in names if _dotted_miss(f"{dotted}.{n}")]
 
 
 def _stale_references(path: Path, root: Path = ROOT) -> list[str]:
@@ -525,18 +561,23 @@ def _stale_references(path: Path, root: Path = ROOT) -> list[str]:
     found: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
-            found.extend(
-                f"{path.relative_to(root)}:{node.lineno} {miss}"
-                for miss in _call_misses(node, bound)
-            )
+            misses = _call_misses(node, bound)
         elif isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
-            module = _resolve(node.value, bound)
-            if module is None or _resolve(node, bound) is not None:
-                continue
-            loaded = _load(module)
-            if loaded is not None and not hasattr(loaded, node.attr):
-                found.append(f"{path.relative_to(root)}:{node.lineno} {module}.{node.attr}")
+            misses = _attribute_misses(node, bound)
+        else:
+            continue
+        found.extend(f"{path.relative_to(root)}:{node.lineno} {miss}" for miss in misses)
     return found
+
+
+def _attribute_misses(node: ast.Attribute, bound: dict[str, str]) -> list[str]:
+    module = _resolve(node.value, bound)
+    if module is None or _resolve(node, bound) is not None:
+        return []
+    loaded = _load(module)
+    if loaded is None or hasattr(loaded, node.attr):
+        return []
+    return [f"{module}.{node.attr}"]
 
 
 def _scanned_files() -> list[Path]:

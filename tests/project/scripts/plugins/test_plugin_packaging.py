@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts import build_plugin
+from scripts import build_plugin, plugin_spec
 from tests.conftest import json_list, json_object, json_string, load_json_object
 
 if TYPE_CHECKING:
@@ -135,14 +135,15 @@ def test_repo_plugin_selects_distribution_independently_of_url(
     target = tmp_path / "codex-repo"
     repo_url = "https://example.com/renamed"
     build_plugin.build_plugin(
-        host="codex",
-        mode="repo",
+        plugin_spec.PluginBuildSpec(
+            host="codex",
+            mode="repo",
+            local_source=ROOT,
+            repo_url=repo_url,
+            repo_ref=ref,
+            distribution=override,
+        ),
         target=target,
-        local_source=ROOT,
-        repo_url=repo_url,
-        repo_ref=ref,
-        distribution=override,
-        cachebuster=None,
     )
     manifest = load_json_object(
         target / "plugins" / "agent-practice-docs" / ".codex-plugin/plugin.json"
@@ -185,15 +186,16 @@ def test_client_mode_plugin_names_installed_entry_point(
         target = tmp_path / f"{host}-client"
         manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
         build_plugin.build_plugin(
-            host=host,
-            mode="client",
-            distribution=distribution,
+            plugin_spec.PluginBuildSpec(
+                host=host,
+                mode="client",
+                distribution=distribution,
+                local_source=ROOT,
+                repo_url="https://github.com/sengine-team/agent-practice-docs",
+                repo_ref=f"v{PLUGIN_VERSION}",
+                tool_bin_dir=str(tool_bin_dir),
+            ),
             target=target,
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref=f"v{PLUGIN_VERSION}",
-            tool_bin_dir=str(tool_bin_dir),
-            cachebuster=None,
         )
         manifest = load_json_object(
             target / "plugins" / "agent-practice-docs" / manifest_dir / "plugin.json"
@@ -230,15 +232,16 @@ def test_client_mode_gpu_plugin_connects_to_the_gpu_owner(tmp_path: Path, host: 
     manifest_dir = ".codex-plugin" if host == "codex" else ".claude-plugin"
 
     build_plugin.build_plugin(
-        host=host,
-        mode="client",
+        plugin_spec.PluginBuildSpec(
+            host=host,
+            mode="client",
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
+            repo_ref=f"v{PLUGIN_VERSION}",
+            tool_bin_dir=str(tool_bin_dir),
+            client_device="gpu",
+        ),
         target=target,
-        local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agent-practice-docs",
-        repo_ref=f"v{PLUGIN_VERSION}",
-        tool_bin_dir=str(tool_bin_dir),
-        client_device="gpu",
-        cachebuster=None,
     )
 
     manifest = load_json_object(
@@ -304,14 +307,15 @@ def test_client_mode_rejects_unknown_device_before_replacing_target(tmp_path: Pa
 
     with pytest.raises(ValueError, match="client device must be one of cpu, gpu"):
         build_plugin.build_plugin(
-            host="claude",
-            mode="client",
+            plugin_spec.PluginBuildSpec(
+                host="claude",
+                mode="client",
+                local_source=ROOT,
+                repo_url="https://github.com/sengine-team/agent-practice-docs",
+                repo_ref=f"v{PLUGIN_VERSION}",
+                client_device="accelerator",
+            ),
             target=target,
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref=f"v{PLUGIN_VERSION}",
-            client_device="accelerator",
-            cachebuster=None,
         )
 
     assert sentinel.read_text(encoding="utf-8") == "present"
@@ -327,14 +331,15 @@ def test_client_mode_missing_entry_point_names_the_path_and_install_command(
         ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
     ) as excinfo:
         build_plugin.build_plugin(
-            host="claude",
-            mode="client",
+            plugin_spec.PluginBuildSpec(
+                host="claude",
+                mode="client",
+                local_source=ROOT,
+                repo_url="https://github.com/sengine-team/agent-practice-docs",
+                repo_ref=f"v{PLUGIN_VERSION}",
+                tool_bin_dir=str(empty_bin_dir),
+            ),
             target=tmp_path / "claude-client",
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref=f"v{PLUGIN_VERSION}",
-            tool_bin_dir=str(empty_bin_dir),
-            cachebuster=None,
         )
     assert "./install.sh client --host none" in str(excinfo.value)
 
@@ -349,14 +354,15 @@ def test_local_mode_missing_entry_point_names_the_path_and_install_command(
         ValueError, match=re.escape(str(empty_bin_dir / "agent-practice-docs"))
     ) as excinfo:
         build_plugin.build_plugin(
-            host="claude",
-            mode="local",
+            plugin_spec.PluginBuildSpec(
+                host="claude",
+                mode="local",
+                local_source=ROOT,
+                repo_url="https://github.com/sengine-team/agent-practice-docs",
+                repo_ref="v0.2.3",
+                local_bin_dir=str(empty_bin_dir),
+            ),
             target=tmp_path / "claude-local",
-            local_source=ROOT,
-            repo_url="https://github.com/sengine-team/agent-practice-docs",
-            repo_ref="v0.2.3",
-            local_bin_dir=str(empty_bin_dir),
-            cachebuster=None,
         )
     assert "./install.sh local" in str(excinfo.value)
 
@@ -375,14 +381,15 @@ def test_client_and_local_manifests_never_name_uv_or_uvx(tmp_path: Path, mode: s
 
     target = tmp_path / f"claude-{mode}"
     build_plugin.build_plugin(
-        host="claude",
-        mode=mode,
+        plugin_spec.PluginBuildSpec(
+            host="claude",
+            mode=mode,
+            local_source=ROOT,
+            repo_url="https://github.com/sengine-team/agent-practice-docs",
+            repo_ref=f"v{PLUGIN_VERSION}",
+            tool_bin_dir=tool_bin_dir,
+        ),
         target=target,
-        local_source=ROOT,
-        repo_url="https://github.com/sengine-team/agent-practice-docs",
-        repo_ref=f"v{PLUGIN_VERSION}",
-        tool_bin_dir=tool_bin_dir,
-        cachebuster=None,
     )
     manifest = load_json_object(
         target / "plugins" / "agent-practice-docs" / ".claude-plugin" / "plugin.json"

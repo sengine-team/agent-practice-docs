@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 import scripts.validate_plugin_artifacts as validate_plugin_artifacts
-from scripts import build_plugin
+from scripts import build_plugin, plugin_spec
 from tests.conftest import load_json_object
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -33,13 +33,14 @@ _SAMPLE_REPO_URL = "https://github.com/sengine-team/agent-practice-docs"
 
 def _build(host: str, mode: str, target: Path) -> Path:
     build_plugin.build_plugin(
-        host=host,
-        mode=mode,
+        plugin_spec.PluginBuildSpec(
+            host=host,
+            mode=mode,
+            local_source=ROOT,
+            repo_url=_SAMPLE_REPO_URL,
+            repo_ref="v0.2.3",
+        ),
         target=target,
-        local_source=ROOT,
-        repo_url=_SAMPLE_REPO_URL,
-        repo_ref="v0.2.3",
-        cachebuster=None,
     )
     return target / "plugins" / "agent-practice-docs"
 
