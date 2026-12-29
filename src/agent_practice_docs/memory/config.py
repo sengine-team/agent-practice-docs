@@ -27,7 +27,6 @@ from agent_practice_docs.memory.config_model import (
     MemoryRepoConfig,
 )
 
-# Importers take the source types from here, the module's public file.
 from agent_practice_docs.memory.config_model import MemoryScope as MemoryScope
 from agent_practice_docs.memory.config_model import MemorySourceConfig as MemorySourceConfig
 from agent_practice_docs.memory.config_model import MemorySourceKind as MemorySourceKind
