@@ -6,6 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.semantic import daemon_connect
+from agent_practice_docs.semantic.embedding import model_loading
+
 if TYPE_CHECKING:
     import pytest
 
@@ -27,13 +30,11 @@ def _enter_daemon_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
-    monkeypatch.setattr(m, "_load_attempted", False)
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
-    m._set_available(False)
-    m._set_model_revision("unknown")
-    m._set_last_error(None)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
+    m._STATE.available = False
+    m._STATE.model_revision = "unknown"
+    m._STATE.last_error = None
 
 
 def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -43,11 +44,7 @@ def isolate_embed_state(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     import agent_practice_docs.semantic.embedding.embed as m
 
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
-    monkeypatch.setattr(m, "_load_attempted", False)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
-    monkeypatch.setattr(m, "EMBED_AVAILABLE", m.EMBED_AVAILABLE)
-    monkeypatch.setattr(m, "MODEL_REVISION", m.MODEL_REVISION)
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
 
 
 def _forbid_inproc_load(monkeypatch: pytest.MonkeyPatch) -> None:

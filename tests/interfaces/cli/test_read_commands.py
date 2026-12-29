@@ -330,7 +330,7 @@ def test_search_uses_saved_vectors_without_building(
     if index_state != "missing":
         assert build_tools(repo).reindex(semantic=True)["semantic_backend"] == "hybrid"
     if index_state == "old-model":
-        monkeypatch.setattr(embed, "MODEL_REVISION", "new-revision")
+        monkeypatch.setattr(embed, "model_revision", lambda: "new-revision")
     (repo / "docs/a.md").write_text("# Alpha\n\nreader state\n", encoding="utf-8")
 
     def unexpected_embedding(_texts: list[str]) -> list[list[float]]:

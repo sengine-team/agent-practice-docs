@@ -57,6 +57,12 @@ class EmbedState:
     daemon_device: str | None = None
     last_error: str | None = None
     degraded_reason: str | None = None
+    load_attempted: bool = False
+    # Set once, when the daemon cannot start and AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK=inproc
+    # allows it, and never cleared on purpose: this process then holds its own model, so going
+    # back would mean two resident models or an unload in the middle of a request. A new process
+    # asks the daemon again.
+    fell_back_in_process: bool = False
 
     def clear(self, error: str | None) -> None:
         """Record that no model is loaded, and why."""
@@ -92,32 +98,55 @@ def _is_sentence_model(value: object) -> TypeGuard[SentenceModel]:
     return isinstance(value, SentenceModel) and callable(value.encode)
 
 
-def _construct_model(
-    sentence_transformer: Callable[..., object],
-    device: str,
-    cache_folder: Path | None,
-    model_id: str,
-    pinned_revision: str | None,
-) -> SentenceModel:
-    """Build (and type-guard) a SentenceTransformer instance on the given device."""
-    model_kwargs: dict[str, object] = {"torch_dtype": "float32" if device == "cpu" else "float16"}
-    load_kwargs: dict[str, object] = {"device": device, "model_kwargs": model_kwargs}
-    if cache_folder is not None:
-        load_kwargs["cache_folder"] = str(cache_folder)
-    if pinned_revision is not None:
-        load_kwargs["revision"] = pinned_revision
+@dataclass(frozen=True, slots=True)
+class _ModelSource:
+    """Which model to construct, with what, and from which cache."""
 
-    try:
-        model_candidate = sentence_transformer(model_id, **load_kwargs)
-    except OSError as exc:
-        # An expired saved login gets 401 even for public models. A pinned copy cannot be stale.
-        if not model_cache.has_pinned_model(model_id, pinned_revision, cache_folder):
-            raise
-        logger.warning("embed: hub load failed (%s) — using the cached %s", exc, pinned_revision)
-        model_candidate = sentence_transformer(model_id, local_files_only=True, **load_kwargs)
-    if not _is_sentence_model(model_candidate):
-        raise TypeError("SentenceTransformer instance does not expose the expected API")
-    return model_candidate
+    factory: Callable[..., object]
+    model_id: str
+    pinned_revision: str | None
+    cache_folder: Path | None
+
+    def construct(self, device: str) -> SentenceModel:
+        """Build (and type-guard) the model on *device*."""
+        load_kwargs: dict[str, object] = {
+            "device": device,
+            "model_kwargs": {"torch_dtype": _dtype(device)},
+        }
+        if self.cache_folder is not None:
+            load_kwargs["cache_folder"] = str(self.cache_folder)
+        if self.pinned_revision is not None:
+            load_kwargs["revision"] = self.pinned_revision
+        try:
+            candidate = self.factory(self.model_id, **load_kwargs)
+        except OSError as exc:
+            # An expired saved login gets 401 even for public models. A pinned copy cannot be
+            # stale.
+            if not model_cache.has_pinned_model(
+                self.model_id, self.pinned_revision, self.cache_folder
+            ):
+                raise
+            logger.warning(
+                "embed: hub load failed (%s) — using the cached %s", exc, self.pinned_revision
+            )
+            candidate = self.factory(self.model_id, local_files_only=True, **load_kwargs)
+        if not _is_sentence_model(candidate):
+            raise TypeError("SentenceTransformer instance does not expose the expected API")
+        return candidate
+
+    def revision_of(self, model: SentenceModel) -> str:
+        """The pinned revision, else the one the cache holds."""
+        if self.pinned_revision is not None:
+            return self.pinned_revision
+        try:
+            return model_cache.revision_from_cache(model.tokenizer.name_or_path)
+        except OSError as exc:
+            logger.debug("embed: could not read the model cache for its revision: %s", exc)
+            return "latest"
+
+
+def _dtype(device: str) -> str:
+    return "float32" if device == "cpu" else "float16"
 
 
 def _select_device(policy: str, torch: _TorchModule) -> str | None:
@@ -145,13 +174,12 @@ def load(
         return False
     try:
         torch = import_torch()
-        sentence_transformer = _import_sentence_transformer()
-        if torch is None or sentence_transformer is None:
+        factory = _import_sentence_transformer()
+        if torch is None or factory is None:
             logger.debug("embed: torch/sentence_transformers not installed — semantic disabled")
             state.clear("semantic stack not installed (torch/sentence_transformers)")
             return False
-
-        cache_folder = model_cache.configure()
+        source = _ModelSource(factory, model_id, pinned_revision, model_cache.configure())
         policy = device_policy()
         device = _select_device(policy, torch)
         if device is None:
@@ -162,50 +190,38 @@ def load(
             )
             state.clear(message)
             return False
-
-        logger.info(
-            "embed: loading %s on %s (policy=%s, dtype=%s, cache=%s)",
-            model_id,
-            device,
-            policy,
-            "float32" if device == "cpu" else "float16",
-            cache_folder,
-        )
-
-        degraded_reason: str | None = None
-        try:
-            model_candidate = _construct_model(
-                sentence_transformer, device, cache_folder, model_id, pinned_revision
-            )
-        except Exception as exc:
-            # Only 'auto' degrades to CPU; 'cuda' propagates to the error path (no silent CPU).
-            if policy != "auto" or device == "cpu":
-                raise
-            logger.warning("embed: cuda load failed (%s) — retrying on CPU", exc)
-            degraded_reason = f"cuda load failed: {exc}; running on CPU"
-            device = "cpu"
-            model_candidate = _construct_model(
-                sentence_transformer, device, cache_folder, model_id, pinned_revision
-            )
-
-        state.model = model_candidate
-        state.degraded_reason = degraded_reason
-
-        # Resolve and record the actual revision: the pinned one we loaded with, else the
-        # revision the cache holds (see ``model_cache.revision_from_cache``).
-        try:
-            if pinned_revision is not None:
-                state.model_revision = pinned_revision
-            else:
-                name_or_path = model_candidate.tokenizer.name_or_path
-                state.model_revision = model_cache.revision_from_cache(name_or_path)
-        except Exception:
-            state.model_revision = pinned_revision or "latest"
-
-        state.available = True
-        state.last_error = None
-        logger.info("embed: model ready, revision=%s, device=%s", state.model_revision, device)
-    except Exception as exc:
+        _load_into(state, source, device, policy)
+    except Exception as exc:  # The model libraries raise their own types, such as SafetensorError.
         logger.warning("embed: model load failed (%s) — semantic disabled", exc)
+        logger.debug("embed: model load traceback", exc_info=True)
         state.clear(f"model load failed: {exc}")
     return state.available
+
+
+def _load_into(state: EmbedState, source: _ModelSource, device: str, policy: str) -> None:
+    logger.info(
+        "embed: loading %s on %s (policy=%s, dtype=%s, cache=%s)",
+        source.model_id,
+        device,
+        policy,
+        _dtype(device),
+        source.cache_folder,
+    )
+    degraded_reason: str | None = None
+    try:
+        model = source.construct(device)
+    except Exception as exc:
+        # Only 'auto' degrades to CPU; 'cuda' propagates to the error path (no silent CPU).
+        if policy != "auto" or device == "cpu":
+            raise
+        logger.warning("embed: cuda load failed (%s) — retrying on CPU", exc)
+        logger.debug("embed: cuda load traceback", exc_info=True)
+        degraded_reason = f"cuda load failed: {exc}; running on CPU"
+        device = "cpu"
+        model = source.construct(device)
+    state.model = model
+    state.degraded_reason = degraded_reason
+    state.model_revision = source.revision_of(model)
+    state.available = True
+    state.last_error = None
+    logger.info("embed: model ready, revision=%s, device=%s", state.model_revision, device)

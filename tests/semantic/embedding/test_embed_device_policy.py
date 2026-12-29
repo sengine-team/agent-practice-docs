@@ -70,8 +70,7 @@ def _setup_inproc_load(
     import agent_practice_docs.semantic.embedding.embed as m
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
-    monkeypatch.setattr(m, "_load_attempted", False)
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
     monkeypatch.setattr(model_loading.model_cache, "configure", lambda: None)
     monkeypatch.setattr(model_loading, "import_torch", lambda: _FakeTorch(cuda_available))
 
@@ -238,6 +237,6 @@ def test_unload_preserves_last_error(monkeypatch: pytest.MonkeyPatch) -> None:
     _setup_inproc_load(monkeypatch, cuda_available=False)
 
     assert m.ensure_loaded() is True
-    m._set_last_error("sticky marker")
+    m._STATE.last_error = "sticky marker"
     m.unload()
     assert m.last_error() == "sticky marker"

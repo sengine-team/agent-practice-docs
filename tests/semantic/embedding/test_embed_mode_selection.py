@@ -5,7 +5,9 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import pytest
 
+from agent_practice_docs.semantic import daemon_connect
 from agent_practice_docs.semantic.daemon_client import startup
+from agent_practice_docs.semantic.embedding import model_loading
 from tests.semantic.embedding.embed_support import _enter_daemon_mode, _forbid_inproc_load
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
@@ -124,12 +126,12 @@ def test_semantic_search_configuration_ignores_runtime_state(
     import agent_practice_docs.semantic.embedding.embed as m
 
     _clear_semantic_configuration(monkeypatch)
-    monkeypatch.setattr(m, "_inproc_fallback_active", True)
+    monkeypatch.setattr(m._STATE, "fell_back_in_process", True)
 
     def forbidden_ipc_probe() -> bool:
         raise AssertionError("configuration must not inspect daemon IPC")
 
-    monkeypatch.setattr(m, "_daemon_ipc_supported", forbidden_ipc_probe)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", forbidden_ipc_probe)
 
     assert m.semantic_search_configuration()["semantic_mode"] == "auto"
 
@@ -146,9 +148,8 @@ def test_default_mode_degrades_when_daemon_ipc_is_unsupported(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False, raising=False)
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
     _forbid_inproc_load(monkeypatch)
 
     assert m._semantic_mode() == "disabled"
@@ -166,11 +167,10 @@ def test_default_mode_degrades_without_peer_credentials(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.delattr(daemon_connect.socket, "SO_PEERCRED", raising=False)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
     _forbid_inproc_load(monkeypatch)
 
-    assert m._daemon_ipc_supported() is False
+    assert daemon_connect.daemon_ipc_supported() is False
     assert m._semantic_mode() == "disabled"
     assert m.is_available(load=True) is False
 
@@ -182,7 +182,7 @@ def test_explicit_daemon_mode_errors_when_daemon_ipc_is_unsupported(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False, raising=False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False, raising=False)
 
     with pytest.raises(RuntimeError, match="daemon IPC"):
         m._semantic_mode()
@@ -196,7 +196,7 @@ def test_explicit_daemon_mode_raises_when_request_fails(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
         raise OSError("daemon unavailable")
@@ -215,7 +215,7 @@ def test_explicit_daemon_mode_raises_when_request_returns_none(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def unavailable_request(_op: str, _payload: dict[str, object]) -> object | None:
         return None
@@ -234,7 +234,7 @@ def test_explicit_daemon_mode_raises_when_status_missing_available(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def malformed_status(_op: str, _payload: dict[str, object]) -> object:
         return {}
@@ -266,7 +266,7 @@ def test_embed_documents_empty_list_does_not_call_daemon(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def fail_request(_op: str, _payload: dict[str, object]) -> object:
         pytest.fail("embed_documents([]) must not call the daemon")
@@ -318,7 +318,7 @@ def test_forced_daemon_embed_query_rejects_invalid_results(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def invalid_request(_op: str, _payload: dict[str, object]) -> object:
         return result
@@ -348,7 +348,7 @@ def test_forced_daemon_embed_documents_rejects_invalid_results(
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def invalid_request(_texts: list[str]) -> object:
         return result
@@ -403,7 +403,7 @@ def test_default_daemon_result_validation_propagates_unexpected_errors(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
 
     def broken_request(_op: str, _payload: dict[str, object]) -> object:
         return BrokenToList()

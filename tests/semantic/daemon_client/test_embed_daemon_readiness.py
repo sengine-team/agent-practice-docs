@@ -14,6 +14,7 @@ import pytest
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, readiness, startup
+from agent_practice_docs.semantic.embedding import model_loading
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -38,10 +39,9 @@ def test_embed_availability_uses_daemon_by_default(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(control, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
-    monkeypatch.setattr(embed, "_load_attempted", False)
-    monkeypatch.setattr(embed, "_STATE", embed._EmbedState())
-    embed._set_available(False)
-    embed._set_model_revision("unknown")
+    monkeypatch.setattr(embed, "_STATE", model_loading.EmbedState())
+    embed._STATE.available = False
+    embed._STATE.model_revision = "unknown"
 
     assert embed.is_available(load=True) is True
     assert embed.model_revision() == "test-rev"
@@ -66,10 +66,9 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
     monkeypatch.setattr(control, "request", fake_request)
     monkeypatch.setattr(embed, "_load", fail_inproc_load)
-    monkeypatch.setattr(embed, "_load_attempted", False)
-    monkeypatch.setattr(embed, "_STATE", embed._EmbedState())
-    embed._set_available(False)
-    embed._set_model_revision("unknown")
+    monkeypatch.setattr(embed, "_STATE", model_loading.EmbedState())
+    embed._STATE.available = False
+    embed._STATE.model_revision = "unknown"
 
     assert embed.embed_query("hello") == [0.5] * embed.DIM
     assert calls == [("embed_query", {"text": "hello"})]
@@ -114,7 +113,7 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", raising=False)
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_DAEMON", raising=False)
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", raising=False)
-        monkeypatch.setattr(embed, "_inproc_fallback_active", False)
+        monkeypatch.setattr(embed._STATE, "fell_back_in_process", False)
 
         repo_root = tmp_path / "repo"
         repo_root.mkdir()

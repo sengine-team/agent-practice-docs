@@ -5,6 +5,8 @@ from __future__ import annotations
 # pyright: reportPrivateUsage=false
 import pytest
 
+from agent_practice_docs.semantic import daemon_connect
+from agent_practice_docs.semantic.embedding import daemon_model
 from tests.semantic.embedding.embed_support import _enter_daemon_mode
 
 pytestmark = pytest.mark.usefixtures("legacy_embed_tests_use_inproc")
@@ -31,7 +33,7 @@ def test_availability_waits_for_loading_daemon_then_reports_ready(
         return states[min(len(calls) - 1, len(states) - 1)]
 
     monkeypatch.setattr(control, "request", fake_request)
-    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+    monkeypatch.setattr(daemon_model, "_POLL_INTERVAL_SEC", 0.01)
 
     assert m.is_available(load=True) is True
     assert m.model_revision() == "rev-x"
@@ -55,7 +57,7 @@ def test_availability_cold_idle_daemon_loads_via_ensure_then_ready(
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
-    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+    monkeypatch.setattr(daemon_model, "_POLL_INTERVAL_SEC", 0.01)
 
     calls: list[str] = []
     kicked = {"value": False}
@@ -106,7 +108,7 @@ def test_availability_busy_daemon_is_not_collapsed_to_unavailable(
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "5")
-    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+    monkeypatch.setattr(daemon_model, "_POLL_INTERVAL_SEC", 0.01)
 
     calls: list[str] = []
 
@@ -152,7 +154,7 @@ def test_availability_still_loading_after_budget_reports_unavailable(
 
     _enter_daemon_mode(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "0")
-    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+    monkeypatch.setattr(daemon_model, "_POLL_INTERVAL_SEC", 0.01)
 
     def fake_request(_op: str, _payload: dict[str, object]) -> object:
         return {"state": "loading", "available": False}
@@ -166,15 +168,14 @@ def test_embed_load_timeout_default_is_300_seconds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The availability/model-load wait budget defaults to 300s (env override honored)."""
-    import agent_practice_docs.semantic.embedding.embed as m
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", raising=False)
-    assert m._EMBED_LOAD_TIMEOUT_DEFAULT_SEC == 300.0
-    assert m._embed_load_timeout_sec() == 300.0
+    assert daemon_model.LOAD_TIMEOUT_DEFAULT_SEC == 300.0
+    assert daemon_model.load_timeout_sec() == 300.0
     # An explicit override is still honored (raise it for cold CI where the first
     # model download must complete within a single invocation).
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_LOAD_TIMEOUT_SEC", "12.5")
-    assert m._embed_load_timeout_sec() == 12.5
+    assert daemon_model.load_timeout_sec() == 12.5
 
 
 def test_budget_bounds_one_client_then_self_heals_on_reprobe(
@@ -191,7 +192,7 @@ def test_budget_bounds_one_client_then_self_heals_on_reprobe(
     from agent_practice_docs.semantic.daemon_client import control
 
     _enter_daemon_mode(monkeypatch)
-    monkeypatch.setattr(m, "_DAEMON_POLL_INTERVAL_SEC", 0.01, raising=False)
+    monkeypatch.setattr(daemon_model, "_POLL_INTERVAL_SEC", 0.01)
 
     # The daemon keeps reporting "loading" for the whole (zero-budget) first probe,
     # then becomes "ready" before the second probe.
@@ -229,8 +230,8 @@ def test_inproc_fallback_flips_mode_when_daemon_unstartable(
     monkeypatch.setattr(control, "request", unstartable)
 
     def fake_inproc_load() -> bool:
-        m._set_available(True)
-        m._set_model_revision("inproc-rev")
+        m._STATE.available = True
+        m._STATE.model_revision = "inproc-rev"
         return True
 
     monkeypatch.setattr(m, "_load", fake_inproc_load)
@@ -272,8 +273,8 @@ def test_forced_daemon_mode_does_not_fall_back_even_with_flag(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_FALLBACK", "inproc")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(m._STATE, "fell_back_in_process", False)
 
     def unstartable(_op: str, _payload: dict[str, object]) -> object:
         raise client.DaemonUnavailableError("daemon could not be started")

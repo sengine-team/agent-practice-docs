@@ -18,7 +18,7 @@ import pytest
 
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.index.store.hybrid import HybridBackend
-from agent_practice_docs.semantic import daemon_framing, daemon_names
+from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_names
 from tests.conftest import make_short_af_unix_directory
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
 
@@ -133,11 +133,9 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         # The stub proves availability only inside this transport fixture. A
         # leaked True would make later real-model tests start a private daemon.
         transport.setattr(embed, "_STATE", replace(previous_state))
-        transport.setattr(embed, "EMBED_AVAILABLE", previous_available)
-        transport.setattr(embed, "MODEL_REVISION", previous_revision)
         transport.delenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", raising=False)
         transport.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-        transport.setattr(embed, "_daemon_ipc_supported", lambda: True)
+        transport.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
         transport.setattr(daemon_names, "socket_path", lambda: socket_path)
         transport.setattr(daemon_framing, "MAX_REQUEST_BYTES", request_limit)
 

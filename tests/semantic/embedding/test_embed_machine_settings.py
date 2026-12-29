@@ -13,6 +13,7 @@ import pytest
 
 from agent_practice_docs.semantic import daemon_connect, daemon_names
 from agent_practice_docs.semantic.daemon_client import remote_daemon, startup
+from agent_practice_docs.semantic.embedding import model_loading
 from tests.semantic.embedding.embed_support import ROOT_SRC, _forbid_inproc_load
 
 if TYPE_CHECKING:
@@ -40,11 +41,9 @@ def _use_settings(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) ->
     path = tmp_path / "settings.toml"
     path.write_text(body, encoding="utf-8")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_CONFIG", str(path))
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: True)
     monkeypatch.setattr(startup, "semantic_extra_installed", lambda: True)
-    monkeypatch.setattr(m, "_inproc_fallback_active", False)
-    monkeypatch.setattr(m, "_load_attempted", False)
-    monkeypatch.setattr(m, "_STATE", m._EmbedState())
+    monkeypatch.setattr(m, "_STATE", model_loading.EmbedState())
     return path
 
 
@@ -96,7 +95,7 @@ def test_file_inproc_never_touches_socket_dir(
 
     def fake_load() -> bool:
         loads.append(True)
-        m._set_available(True)
+        m._STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -162,7 +161,7 @@ def test_fallback_variable_still_honored(monkeypatch: pytest.MonkeyPatch, tmp_pa
     _daemon_unstartable(monkeypatch)
 
     def fake_load() -> bool:
-        m._set_available(True)
+        m._STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -175,7 +174,7 @@ def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     import agent_practice_docs.semantic.embedding.embed as m
 
     _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
     _forbid_inproc_load(monkeypatch)
 
     assert m.is_available(load=True) is False
@@ -189,7 +188,7 @@ def test_shared_without_ipc_degrades(monkeypatch: pytest.MonkeyPatch, tmp_path: 
 
     def fake_load() -> bool:
         loads.append(True)
-        m._set_available(True)
+        m._STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)
@@ -205,7 +204,7 @@ def test_shared_without_ipc_never_sends_a_daemon_request(
     from agent_practice_docs.semantic.daemon_client import control
 
     _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
     _forbid_inproc_load(monkeypatch)
 
     def refuse(*_args: object) -> object:
@@ -230,7 +229,7 @@ def test_forced_daemon_without_ipc_still_raises(
 
     _use_settings(monkeypatch, tmp_path, "")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "daemon")
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
 
     with pytest.raises(m.SemanticDaemonError, match="daemon IPC"):
         m.embed_query("hello")
@@ -342,12 +341,12 @@ def test_disabled_probe_releases_a_latched_inproc_model(
     import agent_practice_docs.semantic.embedding.embed as m
 
     _use_settings(monkeypatch, tmp_path, '[semantic]\nmode = "shared"\n')
-    monkeypatch.setattr(m, "_daemon_ipc_supported", lambda: False)
-    monkeypatch.setattr(m, "_load_attempted", True)
-    m._set_available(True)
+    monkeypatch.setattr(daemon_connect, "daemon_ipc_supported", lambda: False)
+    monkeypatch.setattr(m._STATE, "load_attempted", True)
+    m._STATE.available = True
 
     assert m.ensure_loaded() is False
-    assert m._load_attempted is False
+    assert m._STATE.load_attempted is False
     assert m._STATE.model is None
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "inproc")
@@ -355,7 +354,7 @@ def test_disabled_probe_releases_a_latched_inproc_model(
 
     def fake_load() -> bool:
         loads.append(True)
-        m._set_available(True)
+        m._STATE.available = True
         return True
 
     monkeypatch.setattr(m, "_load", fake_load)

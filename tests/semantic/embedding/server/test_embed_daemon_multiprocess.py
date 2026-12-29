@@ -50,7 +50,7 @@ pytestmark = pytest.mark.skipif(
 # Each SentenceTransformer construction appends ONE byte to $STUB_LOAD_COUNT_FILE — that
 # file is how we count model loads across independent processes.
 _STUB_TORCH = '''\
-"""Stub torch: just enough surface for agent_practice_docs.semantic.embedding.embed._import_torch / _select_device."""
+"""Stub torch: just enough surface for agent_practice_docs.semantic.embedding.model_loading.import_torch / _select_device."""
 
 
 class _Cuda:
