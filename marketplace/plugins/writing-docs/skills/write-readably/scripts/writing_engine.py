@@ -17,6 +17,10 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+if __name__ == "__main__":
+    # Importing the sibling modules must not write __pycache__ into the installed skill.
+    sys.dont_write_bytecode = True
+
 from engine_probe import Engine, detect, emit, json_object, run_engine, through_engine
 from fallback_session import (
     SESSION_SCHEMA,

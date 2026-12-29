@@ -80,16 +80,16 @@ class MemoryPromotionService:
                     validate_committed_receipt(self.repo, existing, plan=plan)
                     return existing
                 revalidate_plan(self._context(), plan)
-                paths, journal = self._prepare(plan)
-                return self._publish(plan, paths, journal)
+                destination = safe_destination(self.repo, plan.destination)
+                paths, journal = self._prepare(plan, destination)
+                return self._publish(plan, destination, paths, journal)
 
     def _context(self) -> PromotionContext:
         return PromotionContext(self.repo, self.index, self.current_repo_id)
 
-    def _prepare(self, plan: PromotionPlan) -> tuple[OperationPaths, Journal]:
+    def _prepare(self, plan: PromotionPlan, destination: Path) -> tuple[OperationPaths, Journal]:
         """Stage the output and journal the operation before anything is published."""
         operation_id = uuid.uuid4().hex
-        destination = safe_destination(self.repo, plan.destination)
         paths = operation_paths(self.repo, self.index.paths, operation_id, destination)
         write_locator(self.repo, self.index.config.path, paths, plan)
         write_stage(paths.stage, plan.output)
@@ -124,10 +124,9 @@ class MemoryPromotionService:
         return paths, journal
 
     def _publish(
-        self, plan: PromotionPlan, paths: OperationPaths, journal: Journal
+        self, plan: PromotionPlan, destination: Path, paths: OperationPaths, journal: Journal
     ) -> PromotionReceipt:
         """Link the staged file into place, check it and commit, or undo the publication."""
-        destination = safe_destination(self.repo, plan.destination)
         try:
             self._validate_destination_parent(plan, destination)
             try:

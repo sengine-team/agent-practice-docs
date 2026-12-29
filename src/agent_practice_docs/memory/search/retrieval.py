@@ -103,26 +103,31 @@ class MemoryRetrieval:
         if not self.semantic_enabled:
             return {}, RetrievalReport("lexical", False)
         try:
-            return self._vector_scores(connection, namespaces, query, limit)
+            identity = (
+                self.embedding.model_identity() if self.embedding.is_available(load=True) else None
+            )
+        except Exception as exc:
+            logger.warning("memory embeddings are unavailable; using lexical", exc_info=True)
+            return _lexical_only(_exception_reason(exc))
+        # Outside the fallback: an index that cannot name its model is a failed search.
+        if identity is None or not model_matches(connection, identity):
+            return _lexical_only("embeddings unavailable or model index mismatch")
+        try:
+            query_vector = self.embedding.embed_query(query)
+            if query_vector is None or len(query_vector) != identity.dimension:
+                return _lexical_only("query embedding is unavailable or invalid")
+            return self._vector_scores(connection, namespaces, query_vector, limit)
         except Exception as exc:
             logger.warning("memory semantic search failed; using lexical", exc_info=True)
-            return {}, RetrievalReport("lexical", True, _exception_reason(exc))
+            return _lexical_only(_exception_reason(exc))
 
     def _vector_scores(
         self,
         connection: sqlite3.Connection,
         namespaces: Sequence[int],
-        query: str,
+        query_vector: list[float],
         limit: int,
     ) -> tuple[dict[str, float], RetrievalReport]:
-        identity = (
-            self.embedding.model_identity() if self.embedding.is_available(load=True) else None
-        )
-        if identity is None or not model_matches(connection, identity):
-            return _lexical_only("embeddings unavailable or model index mismatch")
-        query_vector = self.embedding.embed_query(query)
-        if query_vector is None or len(query_vector) != identity.dimension:
-            return _lexical_only("query embedding is unavailable or invalid")
         if vector_table_exists(connection):
             load_sqlite_vec(connection)
         vector, incomplete = vector_candidates(

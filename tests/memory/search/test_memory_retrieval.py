@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
 import uuid
 from contextlib import contextmanager
 from dataclasses import replace
@@ -10,6 +11,7 @@ import pytest
 
 from agent_practice_docs.core.sqlite_budget import LOADABLE_INTEGRITY_ERROR
 from agent_practice_docs.memory.config import MemoryConfig, MemoryProfileConfig, parse_memory_config
+from agent_practice_docs.memory.search import retrieval as memory_retrieval
 from agent_practice_docs.memory.search.retrieval import (
     MemoryRetrieval,
     MemoryRetrievalError,
@@ -365,6 +367,19 @@ def test_invalid_or_failed_query_embedding_is_labelled_lexical_degradation(
     assert result.hits
     assert result.report.backend == "lexical"
     assert result.report.degraded is True
+
+
+def test_an_unreadable_model_record_fails_the_search_instead_of_degrading_it(
+    index: MemoryIndex, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unreadable(_connection: sqlite3.Connection, _identity: MemoryModelIdentity) -> bool:
+        raise sqlite3.DatabaseError("model record is unreadable")
+
+    monkeypatch.setattr(memory_retrieval, "model_matches", unreadable)
+    with pytest.raises(sqlite3.DatabaseError, match="model record is unreadable"):
+        MemoryRetrieval(index, _FakeEmbedding()).search(
+            "near", request=MemoryScopeRequest("user"), current_repo_id=None, limit=1
+        )
 
 
 def test_unchanged_reindex_reuses_vectors_and_complete_scan_removes_deleted_entry(

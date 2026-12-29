@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -300,3 +301,21 @@ def test_fallback_prepare_leaves_a_session_another_prepare_took(
     assert code == 2
     assert "could not write the fallback session" in capsys.readouterr().err
     assert (session / "candidate.md").read_text(encoding="utf-8") == "# Theirs\n"
+
+
+def test_running_the_wrapper_writes_no_bytecode_into_the_skill(
+    tmp_path: Path, fallback_agent_practice_docs: Path
+) -> None:
+    scripts = tmp_path / "scripts"
+    shutil.copytree(WRAPPER.parent, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    env = {**os.environ, "WRITING_DOCS_AGENT_PRACTICE_DOCS": str(fallback_agent_practice_docs)}
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+
+    subprocess.run(
+        [sys.executable, str(scripts / WRAPPER.name), "--help"],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+    assert not (scripts / "__pycache__").exists()
