@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
+import agent_practice_docs.writing.check.frozen_verify as frozen_module
 import agent_practice_docs.writing.check.inbound_sources as inbound_module
 import agent_practice_docs.writing.check.payload as payload_module
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.interfaces.cli import writing_commands as cli_module
 from agent_practice_docs.writing.check.inbound import InboundUnavailableError
 from agent_practice_docs.writing.standard import standard_version
 from tests.conftest import git_run, json_object
@@ -399,7 +399,7 @@ def test_verify_unlistable_repo_adds_note_not_failure(
     repo, base = _renamed_repo(tmp_path)
     args = ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
     normal = runner.invoke(app, args)
-    monkeypatch.setattr(cli_module, "inbound_fragment_map", _unlistable)
+    monkeypatch.setattr(frozen_module, "inbound_fragment_map", _unlistable)
     result = runner.invoke(app, args)
     assert result.exit_code == normal.exit_code == 0, result.output
     payload = json_object(json.loads(result.output))
@@ -501,7 +501,7 @@ def test_verify_unexpected_warning_error_is_a_note(
     def boom(*_args: object, **_kwargs: object) -> object:
         raise IndexError("/secret")
 
-    monkeypatch.setattr(cli_module, "heading_slugs", boom)
+    monkeypatch.setattr(frozen_module, "heading_slugs", boom)
     result = runner.invoke(
         app, ["writing", "verify", "--base", base, "--repo", str(repo), "--json"]
     )

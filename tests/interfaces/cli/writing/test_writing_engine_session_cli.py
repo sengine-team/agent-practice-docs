@@ -15,7 +15,7 @@ from typer.testing import CliRunner, Result
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.type_defs import JsonObject, is_list, is_object
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.interfaces.cli import writing_commands as cli_module
+from agent_practice_docs.interfaces.cli import writing_session_commands as cli_module
 from agent_practice_docs.writing.check.inbound import linked_headings
 from agent_practice_docs.writing.check.report import draft_scope
 from agent_practice_docs.writing.edit.session_record import session_digest

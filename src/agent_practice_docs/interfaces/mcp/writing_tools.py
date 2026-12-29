@@ -41,6 +41,76 @@ if TYPE_CHECKING:
     )
 
 
+def _writing_standard(scope: WritingScope, repo: str | None, default: Path | None) -> McpObject:
+    if scope == "communication":
+        return communication_standard_payload()
+    resolved_repo = resolve_writing_repo(repo, default=default)
+    return doc_standard_payload(
+        repo=resolved_repo,
+        cfg=load_config(resolved_repo) if resolved_repo is not None else None,
+    )
+
+
+def _frozen_regions(file: str | None, resolved_repo: Path) -> McpObject:
+    cfg = load_config(resolved_repo)
+    if file is None:
+        return {
+            "repo": str(resolved_repo),
+            "active_region_kinds": active_region_kinds(cfg),
+        }
+    file_rel = validate_repo_relative_path(file)
+    # validate_source_path rejects symlink components (no reading outside the
+    # repo) and raises a clean PathSafetyError for a missing/non-file path
+    # rather than leaking an absolute path via a raw OSError.
+    path = validate_source_path(resolved_repo, file)
+    regions = file_frozen_regions(resolved_repo, cfg, path)
+    return {
+        "repo": str(resolved_repo),
+        "file": file_rel,
+        "regions": [as_mcp_object(region_json(region)) for region in regions],
+    }
+
+
+def _git_repo_path(resolved_repo: Path, git_repo: str | None) -> Path | None:
+    if git_repo is None:
+        return None
+    base = validate_repo_relative_base(git_repo)
+    git_path = resolved_repo.resolve()
+    if base != ".":
+        git_path = validate_destination_path(resolved_repo, base)
+    if not git_path.is_dir():
+        raise ValueError(f"git_repo is not a directory: {base}")
+    return git_path
+
+
+def _check(resolved_repo: Path, file: str, profile: str | None, git_repo: str | None) -> McpObject:
+    file_rel = validate_repo_relative_path(file)
+    path = validate_source_path(resolved_repo, file_rel)
+    profile_path = validate_source_path(resolved_repo, profile) if profile is not None else None
+    git_path = _git_repo_path(resolved_repo, git_repo)
+    options = CheckOptions(repo=resolved_repo, git_repo=git_path, profile=profile_path)
+    try:
+        return as_mcp_object(run_check(path, resolved_repo, options))
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        # Raw messages carry absolute paths; keep them out of the tool result.
+        raise ValueError(f"could not check {file_rel} ({type(exc).__name__})") from exc
+
+
+def _active_kinds_resource(default: Path | None) -> McpObject:
+    try:
+        resolved_repo = resolve_repo(default=default)
+    except RepoResolutionError:
+        return {
+            "repo": None,
+            "active_region_kinds": active_region_kinds(Config()),
+            "note": "no repo resolved; showing default active region kinds",
+        }
+    return {
+        "repo": str(resolved_repo),
+        "active_region_kinds": active_region_kinds(load_config(resolved_repo)),
+    }
+
+
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     """Register the writing tools on ``mcp``."""
 
@@ -60,13 +130,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         communication body + addendum plus a ``note`` that the freeze contract
         needs a repo, rather than raising ``RepoResolutionError``.
         """
-        if scope == "communication":
-            return communication_standard_payload()
-        resolved_repo = resolve_writing_repo(repo, default=lazy_tools.repo)
-        return doc_standard_payload(
-            repo=resolved_repo,
-            cfg=load_config(resolved_repo) if resolved_repo is not None else None,
-        )
+        return _writing_standard(scope, repo, lazy_tools.repo)
 
     @mcp.tool()
     def agent_practice_docs_writing_frozen_regions(
@@ -80,24 +144,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         ``linked_from`` lists the linking files. Without ``file``, returns the
         active region-kind shape under this repo's config.
         """
-        resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        cfg = load_config(resolved_repo)
-        if file is None:
-            return {
-                "repo": str(resolved_repo),
-                "active_region_kinds": active_region_kinds(cfg),
-            }
-        file_rel = validate_repo_relative_path(file)
-        # validate_source_path rejects symlink components (no reading outside the
-        # repo) and raises a clean PathSafetyError for a missing/non-file path
-        # rather than leaking an absolute path via a raw OSError.
-        path = validate_source_path(resolved_repo, file)
-        regions = file_frozen_regions(resolved_repo, cfg, path)
-        return {
-            "repo": str(resolved_repo),
-            "file": file_rel,
-            "regions": [as_mcp_object(region_json(region)) for region in regions],
-        }
+        return _frozen_regions(file, resolve_repo(repo, default=lazy_tools.repo))
 
     @mcp.tool()
     def agent_practice_docs_writing_check(
@@ -117,23 +164,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         # The server resolves the repo like its other tools (its own default repo);
         # the CLI instead takes the repo that holds the file.
         resolved_repo = resolve_repo(repo, default=lazy_tools.repo)
-        file_rel = validate_repo_relative_path(file)
-        path = validate_source_path(resolved_repo, file_rel)
-        profile_path = validate_source_path(resolved_repo, profile) if profile is not None else None
-        git_path: Path | None = None
-        if git_repo is not None:
-            base = validate_repo_relative_base(git_repo)
-            git_path = resolved_repo.resolve()
-            if base != ".":
-                git_path = validate_destination_path(resolved_repo, base)
-            if not git_path.is_dir():
-                raise ValueError(f"git_repo is not a directory: {base}")
-        options = CheckOptions(repo=resolved_repo, git_repo=git_path, profile=profile_path)
-        try:
-            return as_mcp_object(run_check(path, resolved_repo, options))
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            # Raw messages carry absolute paths; keep them out of the tool result.
-            raise ValueError(f"could not check {file_rel} ({type(exc).__name__})") from exc
+        return _check(resolved_repo, file, profile, git_repo)
 
     @mcp.resource("agent-practice-docs://writing/communication-standard")
     def writing_communication_standard_resource() -> str:
@@ -152,18 +183,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         May resolve the server's ``repo``; if resolution fails off-repo it returns
         a degraded contract (defaults, with a ``note``) rather than crashing.
         """
-        try:
-            resolved_repo = resolve_repo(default=lazy_tools.repo)
-        except RepoResolutionError:
-            return {
-                "repo": None,
-                "active_region_kinds": active_region_kinds(Config()),
-                "note": "no repo resolved; showing default active region kinds",
-            }
-        return {
-            "repo": str(resolved_repo),
-            "active_region_kinds": active_region_kinds(load_config(resolved_repo)),
-        }
+        return _active_kinds_resource(lazy_tools.repo)
 
     @mcp.prompt("communication-standard")
     def communication_standard_prompt() -> str:

@@ -136,6 +136,48 @@ def _doc_kind(text: str) -> str | None:
     return agent_index.get("kind") or metadata.get("kind") or None
 
 
+def _block_regions(text: str, cfg: Config) -> list[FrozenRegion]:
+    """Return the frontmatter and Agent Index regions."""
+    spans = [("frontmatter", metadata_span(text), "YAML frontmatter is machine-owned metadata")]
+    if cfg.convention == "agent-index":
+        reason = "Agent Index block is machine-owned metadata"
+        spans.append(("agent_index", agent_index_span(text), reason))
+    return [
+        FrozenRegion(kind=kind, line_start=span[0], line_end=span[1], slug=None, reason=reason)
+        for kind, span, reason in spans
+        if span is not None
+    ]
+
+
+def _required_regions(
+    text: str, cfg: Config, linked_by_line: dict[int, LinkedHeading]
+) -> list[FrozenRegion]:
+    """Return the required section headings, taking their entries out of ``linked_by_line``."""
+    if not (cfg.workflow.enabled and cfg.workflow.required_sections):
+        return []
+    kind = _doc_kind(text)
+    required = cfg.workflow.required_sections.get(kind, []) if kind else []
+    if not required:
+        return []
+    required_slugs = {github_slug(title) for title in required}
+    regions: list[FrozenRegion] = []
+    for heading in parse_markdown(text).headings:
+        if heading.slug not in required_slugs:
+            continue
+        linked = linked_by_line.pop(heading.line, None)
+        regions.append(
+            FrozenRegion(
+                kind="required_heading",
+                line_start=heading.line,
+                line_end=heading.line,
+                slug=heading.slug,
+                reason=f"required section heading for kind '{kind}' (workflow.missing_section)",
+                linked_from=linked.linked_from if linked is not None else (),
+            )
+        )
+    return regions
+
+
 def compute_frozen_regions(
     text: str, cfg: Config, *, linked_headings: Sequence[LinkedHeading] = ()
 ) -> list[FrozenRegion]:
@@ -165,58 +207,10 @@ def compute_frozen_regions(
       linked heading inside the ``frontmatter`` or ``agent_index`` block gets
       no region of its own, since overlapping regions are refused.
     """
-    regions: list[FrozenRegion] = []
-
-    fm_span = metadata_span(text)
-    if fm_span is not None:
-        regions.append(
-            FrozenRegion(
-                kind="frontmatter",
-                line_start=fm_span[0],
-                line_end=fm_span[1],
-                slug=None,
-                reason="YAML frontmatter is machine-owned metadata",
-            )
-        )
-
-    if cfg.convention == "agent-index":
-        ai_span = agent_index_span(text)
-        if ai_span is not None:
-            regions.append(
-                FrozenRegion(
-                    kind="agent_index",
-                    line_start=ai_span[0],
-                    line_end=ai_span[1],
-                    slug=None,
-                    reason="Agent Index block is machine-owned metadata",
-                )
-            )
-
-    parsed = parse_markdown(text)
+    regions = _block_regions(text, cfg)
     linked_by_line = {linked.line: linked for linked in linked_headings}
     blocks = [(r.line_start, r.line_end) for r in regions]
-
-    if cfg.workflow.enabled and cfg.workflow.required_sections:
-        kind = _doc_kind(text)
-        required = cfg.workflow.required_sections.get(kind, []) if kind else []
-        if required:
-            required_slugs = {github_slug(title) for title in required}
-            for heading in parsed.headings:
-                if heading.slug in required_slugs:
-                    linked = linked_by_line.pop(heading.line, None)
-                    regions.append(
-                        FrozenRegion(
-                            kind="required_heading",
-                            line_start=heading.line,
-                            line_end=heading.line,
-                            slug=heading.slug,
-                            reason=(
-                                f"required section heading for kind '{kind}' "
-                                "(workflow.missing_section)"
-                            ),
-                            linked_from=linked.linked_from if linked is not None else (),
-                        )
-                    )
+    regions.extend(_required_regions(text, cfg, linked_by_line))
 
     for linked in linked_by_line.values():
         # A heading inside the frontmatter or Agent Index block is already

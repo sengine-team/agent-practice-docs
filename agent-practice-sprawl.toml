@@ -1355,6 +1355,7 @@ consumers = ["writing-edit", "scripts", "interfaces-cli", "interfaces-mcp"]
 may_import = ["core", "writing", "writing-scan", "writing-link-targets"]
 public = [
   "src/agent_practice_docs/writing/check/contract.py",
+  "src/agent_practice_docs/writing/check/frozen_verify.py",
   "src/agent_practice_docs/writing/check/inbound.py",
   "src/agent_practice_docs/writing/check/payload.py",
   "src/agent_practice_docs/writing/check/render.py",
