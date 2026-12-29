@@ -7,7 +7,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.discover import (
+    DocScope,
+    discover_docs,
+)
 from tests.conftest import git_run
 
 if TYPE_CHECKING:
@@ -112,11 +115,9 @@ def test_default_index_untracked_discovers_markdown_without_not_indexed_advisory
 
     discovered = discover_docs(
         repo,
-        config.roots,
+        DocScope(config.roots, include=config.include, exclude=config.exclude),
         config.mode,
-        include=config.include,
         include_untracked=config.index_untracked,
-        exclude=config.exclude,
     )
     report = _inspect(repo, config)
 

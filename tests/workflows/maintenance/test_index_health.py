@@ -20,8 +20,6 @@ from agent_practice_docs.workflows.maintenance.index_health import (
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from agent_practice_docs.core.discover import DocCandidateClassification
 
 ROOT_SRC = Path(__file__).resolve().parents[3] / "src"
@@ -169,6 +167,9 @@ def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.core.discover import (
+        DocScope,
+    )
+    from agent_practice_docs.core.discover import (
         classify_doc_candidate as real_classify_doc_candidate,
     )
 
@@ -184,22 +185,11 @@ def test_index_health_uses_discovery_classifier_for_misplaced_superpowers_doc(
     calls: list[tuple[str, bool]] = []
 
     def recording_classifier(
-        repo_root: Path,
-        rel: Path,
-        *,
-        roots: Sequence[str],
-        include: Sequence[str] | None = None,
-        exclude: Sequence[str] | None = None,
-        check_ignore_marker: bool = True,
+        repo_root: Path, rel: Path, scope: DocScope, *, check_ignore_marker: bool = True
     ) -> DocCandidateClassification:
         calls.append((rel.as_posix(), check_ignore_marker))
         return real_classify_doc_candidate(
-            repo_root,
-            rel,
-            roots=roots,
-            include=include,
-            exclude=exclude,
-            check_ignore_marker=check_ignore_marker,
+            repo_root, rel, scope, check_ignore_marker=check_ignore_marker
         )
 
     monkeypatch.setattr(index_health, "classify_doc_candidate", recording_classifier)

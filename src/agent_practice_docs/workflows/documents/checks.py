@@ -3,10 +3,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.discover import (
-    matches_any,
-    normalize_patterns,
-)
+from agent_practice_docs.core.globs import matches_any, normalize_patterns
 from agent_practice_docs.core.issues import Issue, IssueSeverity
 from agent_practice_docs.core.model import EdgeKind, Kind, Level, Node
 from agent_practice_docs.core.parse import ParsedDoc, parse_markdown

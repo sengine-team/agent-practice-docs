@@ -32,9 +32,7 @@ if TYPE_CHECKING:
 
     from mcp.server.fastmcp import FastMCP
 
-    from agent_practice_docs.interfaces.mcp.state import (
-        LazyTools,
-    )
+    from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
 
 
 def _writing_standard(scope: WritingScope, repo: str | None, default: Path | None) -> McpObject:

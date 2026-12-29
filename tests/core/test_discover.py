@@ -7,7 +7,12 @@ from typing import TYPE_CHECKING, cast, override
 import pytest
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.core.discover import DEFAULT_EXCLUDES, HARD_EXCLUDE_GLOBS, discover_docs
+from agent_practice_docs.core.discover import (
+    DEFAULT_EXCLUDES,
+    HARD_EXCLUDE_GLOBS,
+    DocScope,
+    discover_docs,
+)
 from agent_practice_docs.index.indexer import build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import json_list, json_object, make_git_repo
@@ -37,7 +42,7 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     (tmp_path / "docs" / "untracked.md").write_text("# U")
     _git(tmp_path, "add", "docs/a.md")
 
-    found = discover_docs(tmp_path, roots=["docs"], mode="git")
+    found = discover_docs(tmp_path, DocScope(["docs"]), "git")
     rels = {p.as_posix() for p in found}
     assert "docs/a.md" in rels
     assert "docs/untracked.md" not in rels  # untracked excluded by default
@@ -47,7 +52,7 @@ def test_git_mode_excludes_worktrees_and_untracked(tmp_path: Path) -> None:
     # (--exclude-standard still applies).
     opted = {
         p.as_posix()
-        for p in discover_docs(tmp_path, roots=["docs"], mode="git", include_untracked=True)
+        for p in discover_docs(tmp_path, DocScope(["docs"]), "git", include_untracked=True)
     }
     assert "docs/untracked.md" in opted
     assert not any(".worktrees" in r for r in opted)
@@ -113,9 +118,9 @@ def test_discover_respects_root_include_and_exclude_globs(tmp_path: Path) -> Non
 
     found = discover_docs(
         tmp_path,
-        roots=["."],
-        include=["*.md", "docs/**/*.md"],
-        exclude=["docs/_archive/**", "skills/**"],
+        DocScope(
+            ["."], include=["*.md", "docs/**/*.md"], exclude=["docs/_archive/**", "skills/**"]
+        ),
     )
     rels = {p.as_posix() for p in found}
     assert rels == {
@@ -153,10 +158,7 @@ def test_discover_respects_agent_practice_docs_ignore_marker(tmp_path: Path) -> 
     )
 
     found = discover_docs(
-        tmp_path,
-        roots=["."],
-        include=["*.md", "docs/**/*.md"],
-        exclude=["docs/_archive/**"],
+        tmp_path, DocScope(["."], include=["*.md", "docs/**/*.md"], exclude=["docs/_archive/**"])
     )
     rels = {p.as_posix() for p in found}
     assert "docs/ignored.md" not in rels
@@ -171,9 +173,7 @@ def test_classify_doc_candidate_does_not_read_missing_included_file(tmp_path: Pa
     result = classify_doc_candidate(
         tmp_path,
         rel,
-        roots=["."],
-        include=["*.md", "docs/**/*.md"],
-        exclude=[],
+        DocScope(["."], include=["*.md", "docs/**/*.md"], exclude=[]),
         check_ignore_marker=True,
     )
 
@@ -189,9 +189,7 @@ def test_classify_doc_candidate_excludes_missing_archived_file(tmp_path: Path) -
     result = classify_doc_candidate(
         tmp_path,
         Path("docs/_archive/old.md"),
-        roots=["."],
-        include=["*.md", "docs/**/*.md"],
-        exclude=["docs/_archive/**"],
+        DocScope(["."], include=["*.md", "docs/**/*.md"], exclude=["docs/_archive/**"]),
         check_ignore_marker=True,
     )
 
@@ -233,9 +231,11 @@ def test_discover_excludes_directory_patterns_without_glob(tmp_path: Path) -> No
 
     found = discover_docs(
         tmp_path,
-        roots=["."],
-        include=["*.md", "docs/**/*.md", "*.md", "other/*.md"],
-        exclude=["docs/_archive", "agent", "skills/**"],
+        DocScope(
+            ["."],
+            include=["*.md", "docs/**/*.md", "*.md", "other/*.md"],
+            exclude=["docs/_archive", "agent", "skills/**"],
+        ),
     )
     rels = {p.as_posix() for p in found}
     assert rels == {
@@ -250,17 +250,17 @@ def test_discover_rejects_invalid_glob_pattern(tmp_path: Path) -> None:
     _git(tmp_path, "init")
 
     with pytest.raises(ValueError, match="invalid glob pattern for include: 123"):
-        discover_docs(tmp_path, roots=["."], include=["**/*.md", 123])  # type: ignore[list-item]
+        discover_docs(tmp_path, DocScope(["."], include=["**/*.md", 123]))  # type: ignore[list-item]
 
     with pytest.raises(ValueError, match=r"invalid glob pattern '\*\*/\[foo'"):
-        discover_docs(tmp_path, roots=["."], include=["**/[foo"])
+        discover_docs(tmp_path, DocScope(["."], include=["**/[foo"]))
 
 
 def test_discover_rejects_invalid_exclude_without_candidates(tmp_path: Path) -> None:
     _git(tmp_path, "init")
 
     with pytest.raises(ValueError, match="invalid glob pattern for exclude: 123"):
-        discover_docs(tmp_path, roots=["."], exclude=[123])  # type: ignore[list-item]
+        discover_docs(tmp_path, DocScope(["."], exclude=[123]))  # type: ignore[list-item]
 
 
 def test_discover_normalizes_include_and_exclude_once(tmp_path: Path) -> None:
@@ -273,12 +273,7 @@ def test_discover_normalizes_include_and_exclude_once(tmp_path: Path) -> None:
     include = _CountingPatterns(["docs/*.md"])
     exclude = _CountingPatterns(["docs/b.md"])
 
-    found = discover_docs(
-        tmp_path,
-        roots=["."],
-        include=include,
-        exclude=exclude,
-    )
+    found = discover_docs(tmp_path, DocScope(["."], include=include, exclude=exclude))
 
     assert {path.as_posix() for path in found} == {"docs/a.md"}
     assert include.iterations == 1
@@ -300,10 +295,7 @@ def test_discover_globs_do_not_require_python_313_glob_translate(
     _git(tmp_path, "add", "-A")
 
     found = discover_docs(
-        tmp_path,
-        roots=["."],
-        include=["*.md", "docs/**/*.md"],
-        exclude=["skills/**"],
+        tmp_path, DocScope(["."], include=["*.md", "docs/**/*.md"], exclude=["skills/**"])
     )
 
     assert {p.as_posix() for p in found} == {
@@ -320,19 +312,18 @@ def test_build_index_and_current_mtimes_use_posix_keys(
     legacy_path = tmp_path / "docs" / "legacy.md"
     legacy_path.write_text("# Legacy style\n")
 
-    seen_excludes: list[list[str] | None] = []
+    seen_excludes: list[object] = []
 
     def fake_discover_docs(
-        _repo_root: Path,
-        _roots: list[str],
-        _mode: str,
-        include: list[str] | None = None,
+        repo_root: Path,
+        scope: DocScope,
+        mode: str = "git",
+        *,
         include_untracked: bool = False,
-        exclude: list[str] | None = None,
     ) -> list[Path]:
-        assert include == ["*.md", "docs/**/*.md"]
+        assert scope.include == ["*.md", "docs/**/*.md"]
         assert include_untracked is True  # build_index opts in via config.index_untracked (default)
-        seen_excludes.append(exclude)
+        seen_excludes.append(scope.exclude)
         # Simulate a Windows-flavoured path crossing this mocked boundary.
         return [cast("Path", PureWindowsPath("docs/legacy.md"))]
 
@@ -353,11 +344,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
 def test_discover_removed_extra_excludes_keyword_raises_type_error(tmp_path: Path) -> None:
     _git(tmp_path, "init")
     with pytest.raises(TypeError, match="extra_excludes"):
-        discover_docs(
-            tmp_path,
-            roots=["."],
-            extra_excludes=["docs/_archive/**"],  # type: ignore[call-arg]
-        )
+        discover_docs(tmp_path, DocScope(["."]), extra_excludes=["docs/_archive/**"])  # type: ignore[call-arg]
 
 
 def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:
@@ -452,7 +439,7 @@ def test_hard_exclude_live_handoff_no_user_config(tmp_path: Path) -> None:
     (tmp_path / "docs" / "handoff" / "2026-01-01-000000-x.md").write_text("# Handoff\n")
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
-    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    found = discover_docs(tmp_path, DocScope(["."]), "filesystem")
     rels = {p.as_posix() for p in found}
     assert "docs/handoff/2026-01-01-000000-x.md" not in rels
     assert "docs/spec.md" in rels  # non-vacuous: discovery still works
@@ -470,7 +457,7 @@ def test_hard_exclude_live_handoff_survives_custom_user_exclude(tmp_path: Path) 
     (tmp_path / "tmp" / "noise.md").write_text("# Noise\n")
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
-    found = discover_docs(tmp_path, roots=["."], mode="filesystem", exclude=["tmp/**"])
+    found = discover_docs(tmp_path, DocScope(["."], exclude=["tmp/**"]), "filesystem")
     rels = {p.as_posix() for p in found}
     assert "docs/handoff/2026-01-01-000000-x.md" not in rels  # hard built-in still applied
     assert "tmp/noise.md" not in rels  # user exclude also applied
@@ -483,7 +470,7 @@ def test_hard_exclude_live_handoff_nested(tmp_path: Path) -> None:
     (tmp_path / "docs" / "handoff" / "sub" / "x.md").write_text("# Nested\n")
     (tmp_path / "docs" / "spec.md").write_text("# Spec\n")
 
-    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    found = discover_docs(tmp_path, DocScope(["."]), "filesystem")
     rels = {p.as_posix() for p in found}
     assert "docs/handoff/sub/x.md" not in rels
     assert "docs/spec.md" in rels
@@ -496,7 +483,7 @@ def test_hard_exclude_archive_handoff_is_discoverable(tmp_path: Path) -> None:
         "# Retired\n"
     )
 
-    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    found = discover_docs(tmp_path, DocScope(["."]), "filesystem")
     rels = {p.as_posix() for p in found}
     assert "docs/_archive/handoff/2026-01-01-000000-x.md" in rels
 
@@ -506,7 +493,7 @@ def test_hard_exclude_does_not_overmatch_normal_docs(tmp_path: Path) -> None:
     (tmp_path / "docs" / "specs").mkdir(parents=True)
     (tmp_path / "docs" / "specs" / "x.md").write_text("# Spec\n")
 
-    found = discover_docs(tmp_path, roots=["."], mode="filesystem")
+    found = discover_docs(tmp_path, DocScope(["."]), "filesystem")
     rels = {p.as_posix() for p in found}
     assert "docs/specs/x.md" in rels
 

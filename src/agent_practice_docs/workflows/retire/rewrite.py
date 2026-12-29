@@ -4,7 +4,7 @@ import re
 from datetime import date
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.parse import metadata_span
+from agent_practice_docs.core.doc_blocks import metadata_span
 
 if TYPE_CHECKING:
     from agent_practice_docs.workflows.retire.models import (

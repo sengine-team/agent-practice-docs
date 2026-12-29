@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import suppress
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
@@ -91,8 +92,8 @@ def ensure_agent_practice_docs_dir(repo_root: Path) -> Path:
         raise PathSafetyError(".agent-practice-docs must not be a symlink")
     agent_practice_docs_dir.mkdir(parents=True, exist_ok=True)
     gitignore = agent_practice_docs_dir / ".gitignore"
-    if not gitignore.exists():
-        gitignore.write_text("*\n", encoding="utf-8")
+    with suppress(FileExistsError), gitignore.open("x", encoding="utf-8") as handle:
+        handle.write("*\n")
     return agent_practice_docs_dir
 
 

@@ -10,7 +10,10 @@ from dataclasses import asdict
 import pytest
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.discover import (
+    DocScope,
+    discover_docs,
+)
 from agent_practice_docs.core.type_defs import is_json_object
 from agent_practice_docs.memory.config import load_memory_config, select_memory_profile
 from agent_practice_docs.memory.search.store import MemoryIndex
@@ -111,11 +114,9 @@ def test_crash_after_checked_phase_recovers_before_a_later_apply(
         str(item)
         for item in discover_docs(
             promotion_fixture.repo,
-            config.roots,
+            DocScope(config.roots, include=config.include, exclude=config.exclude),
             config.mode,
-            include=config.include,
             include_untracked=config.index_untracked,
-            exclude=config.exclude,
         )
     }
     assert str(stage.relative_to(promotion_fixture.repo)) not in discovered

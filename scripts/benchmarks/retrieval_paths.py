@@ -73,11 +73,9 @@ def discover_document_paths(repo: Path, config: Config) -> list[str]:
         path.as_posix()
         for path in discover_docs(
             repo,
-            config.roots,
+            config.doc_scope(),
             config.mode,
-            include=config.include,
             include_untracked=config.index_untracked,
-            exclude=config.exclude,
         )
     ]
 
@@ -90,9 +88,7 @@ def _would_be_discovered_document(*, destination: Path, repo: Path, config: Conf
     classification = classify_doc_candidate(
         repo,
         relative_destination,
-        roots=config.roots,
-        include=config.include,
-        exclude=config.exclude,
+        config.doc_scope(),
         check_ignore_marker=False,
     )
     return classification.in_scope

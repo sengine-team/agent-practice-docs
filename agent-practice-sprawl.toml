@@ -820,7 +820,7 @@ tests = [
   "tests/writing/test_frozen_regions.py",
   "tests/writing/test_writing_content.py",
 ]
-paths = ["src/agent_practice_docs/core/config.py", "src/agent_practice_docs/core/discover.py", "src/agent_practice_docs/core/issues.py", "src/agent_practice_docs/core/model.py", "src/agent_practice_docs/core/parse.py", "src/agent_practice_docs/core/path_safety.py", "src/agent_practice_docs/core/references.py", "src/agent_practice_docs/core/repo.py", "src/agent_practice_docs/core/safety.py", "src/agent_practice_docs/core/slug.py", "src/agent_practice_docs/core/type_defs.py", "src/agent_practice_docs/core/version.py"]
+paths = ["src/agent_practice_docs/core/agent_ops_sidecars.py", "src/agent_practice_docs/core/config.py", "src/agent_practice_docs/core/discover.py", "src/agent_practice_docs/core/doc_blocks.py", "src/agent_practice_docs/core/globs.py", "src/agent_practice_docs/core/issues.py", "src/agent_practice_docs/core/model.py", "src/agent_practice_docs/core/parse.py", "src/agent_practice_docs/core/path_safety.py", "src/agent_practice_docs/core/references.py", "src/agent_practice_docs/core/repo.py", "src/agent_practice_docs/core/roots.py", "src/agent_practice_docs/core/safety.py", "src/agent_practice_docs/core/slug.py", "src/agent_practice_docs/core/type_defs.py", "src/agent_practice_docs/core/version.py"]
 budget_lines = 1466
 reason = "Measured 1275 nonblank lines plus 15 percent."
 owns = "Read repository configuration and documents, define the shared models and values, resolve links and paths, and hold the package version."
@@ -830,6 +830,8 @@ may_import = []
 public = [
   "src/agent_practice_docs/core/config.py",
   "src/agent_practice_docs/core/discover.py",
+  "src/agent_practice_docs/core/doc_blocks.py",
+  "src/agent_practice_docs/core/globs.py",
   "src/agent_practice_docs/core/issues.py",
   "src/agent_practice_docs/core/model.py",
   "src/agent_practice_docs/core/parse.py",

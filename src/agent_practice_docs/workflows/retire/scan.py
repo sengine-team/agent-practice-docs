@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.discover import discover_docs
+from agent_practice_docs.core.discover import DocScope, discover_docs
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.core.path_safety import validate_destination_path, validate_source_path
 from agent_practice_docs.workflows.documents.refactor_refs import scan_references
@@ -57,11 +57,9 @@ def read_docs(repo_root: Path, config: Config) -> dict[str, DocSnapshot]:
     docs: dict[str, DocSnapshot] = {}
     for rel_path in discover_docs(
         repo_root,
-        config.roots,
+        config.doc_scope(),
         config.mode,
-        include=config.include,
         include_untracked=config.index_untracked,
-        exclude=config.exclude,
     ):
         rel = rel_path.as_posix()
         path = validate_source_path(repo_root, rel)
@@ -80,11 +78,9 @@ def read_docs(repo_root: Path, config: Config) -> dict[str, DocSnapshot]:
 def reference_source_paths(repo_root: Path, config: Config) -> tuple[str, ...]:
     rel_paths = discover_docs(
         repo_root,
-        ["."],
+        DocScope(["."], include=_BROAD_REFERENCE_INCLUDE, exclude=[]),
         config.mode,
-        include=_BROAD_REFERENCE_INCLUDE,
         include_untracked=True,
-        exclude=[],
     )
     return tuple(path.as_posix() for path in rel_paths)
 

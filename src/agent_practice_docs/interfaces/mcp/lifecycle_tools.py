@@ -19,9 +19,7 @@ from agent_practice_docs.workflows.retire import DocRetireService, retirement_re
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
-    from agent_practice_docs.interfaces.mcp.state import (
-        LazyTools,
-    )
+    from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:

@@ -11,7 +11,7 @@ from agent_practice_docs.index.md_state import (
     indexing_blocked_envelope,
     inspect_markdown_state,
 )
-from agent_practice_docs.interfaces.mcp import results
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, as_mcp_object
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -19,13 +19,13 @@ if TYPE_CHECKING:
     from agent_practice_docs.core.config import Config
 
 
-def markdown_state_blocked_payload(report: MarkdownStateReport) -> results.McpObject:
-    return results.as_mcp_object(indexing_blocked_envelope(report))
+def markdown_state_blocked_payload(report: MarkdownStateReport) -> McpObject:
+    return as_mcp_object(indexing_blocked_envelope(report))
 
 
 def markdown_state_inspection_failed_payload(
     exc: MarkdownStateInspectionError,
-) -> results.McpObject:
+) -> McpObject:
     return {
         "ok": False,
         "error": "markdown_state_inspection_failed",
@@ -34,16 +34,16 @@ def markdown_state_inspection_failed_payload(
 
 
 class MarkdownStateMcpError(RuntimeError):
-    payload: results.McpObject
+    payload: McpObject
 
-    def __init__(self, payload: results.McpObject) -> None:
+    def __init__(self, payload: McpObject) -> None:
         self.payload = payload
         super().__init__(json.dumps(payload))
 
 
 def markdown_state_preflight_payload(
     repo: Path, cfg: Config, *, is_sidecar: bool = False
-) -> results.McpObject | None:
+) -> McpObject | None:
     try:
         report = (
             inspect_markdown_state(repo, cfg, is_sidecar=True)
@@ -69,15 +69,13 @@ def raise_if_markdown_state_blocks_indexing(
         raise MarkdownStateMcpError(payload)
 
 
-def doctor_markdown_state(
-    repo: Path, cfg: Config, *, is_sidecar: bool = False
-) -> results.McpObject:
+def doctor_markdown_state(repo: Path, cfg: Config, *, is_sidecar: bool = False) -> McpObject:
     try:
         report = (
             inspect_markdown_state(repo, cfg, is_sidecar=True)
             if is_sidecar
             else inspect_markdown_state(repo, cfg)
         )
-        return results.as_mcp_object(report.to_json())
+        return as_mcp_object(report.to_json())
     except MarkdownStateInspectionError as exc:
         return markdown_state_inspection_failed_payload(exc)

@@ -7,7 +7,9 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
-from agent_practice_docs.core.discover import classify_doc_candidate
+from agent_practice_docs.core.discover import (
+    classify_doc_candidate,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -169,9 +171,7 @@ def _tracked_missing_findings(repo_root: Path, config: Config) -> list[MarkdownS
         classification = classify_doc_candidate(
             repo_root,
             rel,
-            roots=config.roots,
-            include=config.include,
-            exclude=config.exclude,
+            config.doc_scope(),
             check_ignore_marker=True,
         )
         if not classification.in_scope or classification.exists:
@@ -199,9 +199,7 @@ def _untracked_markdown_findings(repo_root: Path, config: Config) -> list[Markdo
         classification = classify_doc_candidate(
             repo_root,
             rel,
-            roots=config.roots,
-            include=config.include,
-            exclude=config.exclude,
+            config.doc_scope(),
             check_ignore_marker=True,
         )
         if not classification.in_scope:
@@ -242,9 +240,7 @@ def _misplaced_superpowers_findings(
         classification = classify_doc_candidate(
             repo_root,
             rel_path,
-            roots=config.roots,
-            include=config.include,
-            exclude=config.exclude,
+            config.doc_scope(),
             check_ignore_marker=True,
         )
         if not classification.in_scope:

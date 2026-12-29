@@ -53,8 +53,7 @@ def use_search_budget(budget: SearchBudget) -> Generator[None]:
         _CURRENT_BUDGET.reset(token)
 
 
-def current_budget() -> SearchBudget | None:
-    return _CURRENT_BUDGET.get()
+current_budget = _CURRENT_BUDGET.get
 
 
 def check() -> None:

@@ -5,6 +5,8 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, cast
 
+from agent_practice_docs.core.type_defs import parse_json_object
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
@@ -42,7 +44,7 @@ class BaselineDiff:
     resolved: list[BaselineIssue]
 
 
-def _issue_id_payload(issue: Issue) -> str:
+def make_issue_id(issue: Issue) -> str:
     payload = [
         issue.rule,
         issue.type,
@@ -53,10 +55,6 @@ def _issue_id_payload(issue: Issue) -> str:
     ]
     body = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
     return hashlib.sha1(body.encode("utf-8")).hexdigest()
-
-
-def make_issue_id(issue: Issue) -> str:
-    return _issue_id_payload(issue)
 
 
 def issue_to_json(issue: Issue) -> JsonObject:
@@ -129,10 +127,10 @@ def load_baseline(path: Path) -> dict[str, BaselineIssue]:
     if not path.exists():
         raise FileNotFoundError(f"baseline file does not exist: {path}")
 
-    raw_data: object = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(raw_data, dict):
-        raise ValueError("baseline file must be an object")
-    raw = cast("dict[str, object]", raw_data)
+    try:
+        raw = parse_json_object(path.read_text(encoding="utf-8"), context="baseline file")
+    except TypeError as exc:
+        raise ValueError("baseline file must be an object") from exc
 
     schema_version = raw.get("schema_version")
     if schema_version != _BASELINE_SCHEMA_VERSION:
@@ -149,8 +147,7 @@ def load_baseline(path: Path) -> dict[str, BaselineIssue]:
     return parsed
 
 
-def write_baseline(path: Path, issues: list[Issue]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _baseline_text(issues: list[Issue]) -> str:
     records = [
         {
             "id": make_issue_id(i),
@@ -165,7 +162,12 @@ def write_baseline(path: Path, issues: list[Issue]) -> None:
         "schema_version": _BASELINE_SCHEMA_VERSION,
         "issues": records,
     }
-    path.write_text(json.dumps(content, indent=2), encoding="utf-8")
+    return json.dumps(content, indent=2)
+
+
+def write_baseline(path: Path, issues: list[Issue]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_baseline_text(issues), encoding="utf-8")
 
 
 def classify_baseline(issues: list[Issue], baseline: dict[str, BaselineIssue]) -> BaselineDiff:

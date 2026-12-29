@@ -21,7 +21,8 @@ from dataclasses import dataclass
 from importlib.resources import files
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.parse import agent_index_span, metadata_span, parse_markdown
+from agent_practice_docs.core.doc_blocks import agent_index_span, metadata_span
+from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.core.slug import github_slug
 
 if TYPE_CHECKING:

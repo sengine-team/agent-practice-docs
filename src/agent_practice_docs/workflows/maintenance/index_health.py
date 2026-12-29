@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING, Literal, cast
 
 from agent_practice_docs.core.discover import (
     IGNORE_MARKER,
-    _git_listed,
+    DocScope,
     classify_doc_candidate,
-    normalize_patterns,
+    git_listed,
 )
+from agent_practice_docs.core.globs import normalize_patterns
 from agent_practice_docs.core.parse import ParsedDoc, parse_markdown
 from agent_practice_docs.core.path_safety import (
     PathSafetyError,
@@ -467,9 +468,7 @@ def _safe_discover_docs(
         classification = classify_doc_candidate(
             repo_root,
             rel,
-            roots=roots,
-            include=include_patterns,
-            exclude=exclude_patterns,
+            DocScope(roots, include=include_patterns, exclude=exclude_patterns),
             check_ignore_marker=False,
         )
         if not classification.in_scope:
@@ -487,7 +486,7 @@ def _safe_discover_docs(
 
 def _safe_candidates(repo_root: Path, mode: str, include_untracked: bool) -> list[Path]:
     if mode == "git":
-        return _git_listed(repo_root, include_untracked)
+        return git_listed(repo_root, include_untracked)
     root = repo_root.resolve()
     candidates: list[Path] = []
     for path in root.rglob("*"):

@@ -16,13 +16,8 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.core.discover import (
-    _excluded,  # type: ignore[reportPrivateUsage]
-    _git_listed,  # type: ignore[reportPrivateUsage]
-    _has_glob_magic,  # type: ignore[reportPrivateUsage]
-    matches_any,
-    normalize_patterns,
-)
+from agent_practice_docs.core.discover import git_listed, is_excluded
+from agent_practice_docs.core.globs import has_glob_magic, matches_any, normalize_patterns
 from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE
 
 if TYPE_CHECKING:
@@ -75,13 +70,13 @@ def discover_reference_sources(
         return []
     extra = set(normalize_patterns(reference_exclude, "reference_exclude"))
     if mode == "git":
-        candidates = _git_listed(repo_root, include_untracked=include_untracked)
+        candidates = git_listed(repo_root, include_untracked=include_untracked)
     else:
         candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
     out = [
         rel
         for rel in candidates
-        if matches_any(rel.as_posix(), include_patterns) and not _excluded(rel, extra)
+        if matches_any(rel.as_posix(), include_patterns) and not is_excluded(rel, extra)
     ]
     return sorted(out)
 
@@ -146,7 +141,7 @@ def _to_mention(src: str, raw: str, lineno: int) -> ReferenceMention | None:
     # bare-token regex can surface (e.g. ``//example.com/page.md``).
     if _URL_RE.match(token) or "://" in token or token.startswith("//"):
         return None
-    if _has_glob_magic(token):  # e.g. agent-practice-docs.toml's "*.md"
+    if has_glob_magic(token):  # e.g. agent-practice-docs.toml's "*.md"
         return None
     path_part, sep, anchor_part = token.partition("#")
     anchor = (anchor_part or None) if sep else None

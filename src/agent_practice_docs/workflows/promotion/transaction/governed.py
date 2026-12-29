@@ -20,11 +20,9 @@ def safe_governed_file(repo: Path, relative: str, label: str) -> Path:
         (repo / path).resolve()
         for path in discover_docs(
             repo,
-            config.roots,
+            config.doc_scope(),
             config.mode,
-            include=config.include,
             include_untracked=config.index_untracked,
-            exclude=config.exclude,
         )
     }
     if candidate not in discovered:

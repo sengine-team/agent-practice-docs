@@ -50,7 +50,8 @@ def test_construct_model_uses_device_appropriate_precision(device: str, dtype: s
         received.update(kwargs)
         return _FakeModel(device)
 
-    model = model_loading._construct_model(factory, device, None, m.MODEL_ID, m.PINNED_REVISION)
+    source = model_loading._ModelSource(factory, m.MODEL_ID, m.PINNED_REVISION, None)
+    model = source.construct(device)
 
     assert model.device == device
     assert received["model_kwargs"] == {"torch_dtype": dtype}

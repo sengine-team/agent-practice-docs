@@ -11,7 +11,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
-from agent_practice_docs.core.discover import classify_doc_candidate, discover_docs
+from agent_practice_docs.core.discover import (
+    classify_doc_candidate,
+    discover_docs,
+)
 from agent_practice_docs.core.model import Edge, EdgeKind, Kind, Level, Node, Provenance, Status
 from agent_practice_docs.core.parse import INLINE_LINK_TARGET_RE, ParsedDoc, parse_markdown
 from agent_practice_docs.core.safety import resolve_within
@@ -315,13 +318,7 @@ def _resolve_doc_link(
         return True
     if not dst.endswith(".md"):
         return True
-    return not classify_doc_candidate(
-        repo_root,
-        Path(dst),
-        roots=config.roots,
-        include=config.include,
-        exclude=config.exclude,
-    ).in_scope
+    return not classify_doc_candidate(repo_root, Path(dst), config.doc_scope()).in_scope
 
 
 def _convention_edges(
@@ -550,11 +547,9 @@ def build_index(
         _as_posix_path(p)
         for p in discover_docs(
             repo_root,
-            config.roots,
+            config.doc_scope(),
             docs_mode,
-            include=config.include,
             include_untracked=config.index_untracked,
-            exclude=config.exclude,
         )
     ]
     check_search_budget()
@@ -697,11 +692,9 @@ def current_mtimes(
     out: dict[str, float] = {}
     for p in discover_docs(
         repo_root,
-        config.roots,
+        config.doc_scope(),
         docs_mode,
-        include=config.include,
         include_untracked=config.index_untracked,
-        exclude=config.exclude,
     ):
         rel = _as_posix_path(p)
         st = (repo_root / rel).stat()

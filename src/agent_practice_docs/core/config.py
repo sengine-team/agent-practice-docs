@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
 
+from agent_practice_docs.core.discover import DocScope
 from agent_practice_docs.core.issues import IssueSeverity
 from agent_practice_docs.core.repo import (
     RepoResolutionError as RepoResolutionError,
@@ -145,6 +146,9 @@ class Config(BaseModel):
     kind_level_matrix: dict[str, list[str]] = Field(default_factory=dict)
     checks: CheckConfig = Field(default_factory=CheckConfig)
     workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
+
+    def doc_scope(self) -> DocScope:
+        return DocScope(self.roots, include=self.include, exclude=self.exclude)
 
     def schema_skew(self) -> bool:
         return self.schema_version != SCHEMA_VERSION

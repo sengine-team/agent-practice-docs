@@ -1,11 +1,17 @@
 from __future__ import annotations
 
-import fnmatch
 import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
+
+from agent_practice_docs.core.globs import (
+    PATH_SEP,
+    has_glob_magic,
+    matches_any,
+    normalize_patterns,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence, Set
@@ -20,8 +26,14 @@ HARD_EXCLUDE_GLOBS: tuple[str, ...] = ("docs/handoff/**",)
 
 IGNORE_MARKER = "<!-- agent-practice-docs: ignore -->"
 
-_PATH_SEP = "/"
-_NON_GLOB_MARKERS = ("*", "?", "[", "]")
+
+@dataclass(frozen=True)
+class DocScope:
+    """Which documents count: the roots to look under and the include/exclude globs."""
+
+    roots: Sequence[str]
+    include: Iterable[str] | None = None
+    exclude: Iterable[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -34,112 +46,27 @@ class DocCandidateClassification:
     ignored: bool
 
 
-def _validate_pattern(pattern: str) -> None:
-    i = 0
-    while i < len(pattern):
-        if pattern[i] == "[":
-            j = i + 1
-            if j < len(pattern) and pattern[j] in {"!", "^"}:
-                j += 1
-            if j < len(pattern) and pattern[j] == "]":
-                j += 1
-            close = pattern.find("]", j)
-            if close == -1:
-                raise ValueError(f"invalid glob pattern {pattern!r}")
-            i = close + 1
-            continue
-        if pattern[i] == "]":
-            raise ValueError(f"invalid glob pattern {pattern!r}")
-        i += 1
-
-
-def _glob_match(path: str, pattern: str) -> bool:
-    try:
-        path_parts = tuple(part for part in path.split(_PATH_SEP) if part)
-        pattern_parts = tuple(part for part in pattern.split(_PATH_SEP) if part)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
-    return _match_segments(path_parts, pattern_parts)
-
-
-def _match_segments(path_parts: tuple[str, ...], pattern_parts: tuple[str, ...]) -> bool:
-    if not pattern_parts:
-        return not path_parts
-    head, *tail_list = pattern_parts
-    tail = tuple(tail_list)
-    if head == "**":
-        return _match_segments(path_parts, tail) or (
-            bool(path_parts) and _match_segments(path_parts[1:], pattern_parts)
-        )
-    return (
-        bool(path_parts)
-        and fnmatch.fnmatchcase(path_parts[0], head)
-        and _match_segments(path_parts[1:], tail)
-    )
-
-
-def _normalize_pattern(pattern: str) -> str:
-    return pattern.replace("\\", _PATH_SEP).strip()
-
-
-def _has_glob_magic(pattern: str) -> bool:
-    return any(ch in pattern for ch in _NON_GLOB_MARKERS)
-
-
-def normalize_patterns(patterns: Iterable[object], label: str) -> list[str]:
-    normalized: list[str] = []
-    for pattern in patterns:
-        if not isinstance(pattern, str):
-            raise ValueError(f"invalid glob pattern for {label}: {pattern!r}")
-        if not pattern:
-            continue
-        normalized_pattern = _normalize_pattern(pattern)
-        _validate_pattern(normalized_pattern)
-        normalized.append(normalized_pattern)
-    return normalized
-
-
-def matches_any(path: str, patterns: Iterable[str]) -> bool:
-    return any(_glob_match(path, pattern) for pattern in patterns)
-
-
-def _excluded(rel: Path, extra: Set[str]) -> bool:
+def is_excluded(rel: Path, extra: Set[str]) -> bool:
     rel_posix = rel.as_posix()
     # Hard built-in: always exclude the live handoff directory, independent of
     # user config.  A repo that sets its own exclude list cannot accidentally
     # drop this rule (user config replaces, not extends, the extra set).
-    if matches_any(rel_posix, HARD_EXCLUDE_GLOBS):
+    if matches_any(rel_posix, HARD_EXCLUDE_GLOBS) or matches_any(rel_posix, extra):
         return True
-    rel_path = PurePosixPath(rel_posix)
-    if matches_any(rel_posix, extra):
+    # A pattern without glob characters also excludes everything beneath that path.
+    literals = (p.rstrip(PATH_SEP) for p in extra)
+    if any(PurePosixPath(rel_posix).is_relative_to(p) for p in literals if not has_glob_magic(p)):
         return True
-    for pattern in extra:
-        pattern_posix = pattern.rstrip(_PATH_SEP)
-        if not _has_glob_magic(pattern_posix):
-            try:
-                pattern_path = PurePosixPath(pattern_posix)
-            except Exception:
-                continue
-            if rel_path == pattern_path or rel_path.is_relative_to(pattern_path):
-                return True
-    for part in rel.parts:
-        if part in DEFAULT_EXCLUDES:
-            return True
-        if part.startswith(".") and part not in {".", ".."}:
-            return True  # dot-directories/files are noise
-    return False
+    # Dot-directories and dot-files are noise.
+    return any(
+        part in DEFAULT_EXCLUDES or (part.startswith(".") and part not in {".", ".."})
+        for part in rel.parts
+    )
 
 
 def _under_roots(rel: Path, roots: Sequence[str]) -> bool:
     candidate = PurePosixPath(rel.as_posix())
-    for raw_root in roots:
-        root = PurePosixPath(raw_root).as_posix()
-        if root == ".":
-            return True
-        root_path = PurePosixPath(root)
-        if candidate == root_path or candidate.is_relative_to(root_path):
-            return True
-    return False
+    return any(candidate.is_relative_to(PurePosixPath(root)) for root in roots)
 
 
 def _is_markdown_heading(line: str) -> bool:
@@ -161,43 +88,28 @@ def _has_ignore_marker(p: Path, *, max_nonblank_lines: int = 10) -> bool:
     return False
 
 
+def _normalized(scope: DocScope) -> DocScope:
+    include = scope.include if scope.include is not None else ["**/*.md"]
+    return DocScope(
+        scope.roots,
+        normalize_patterns(include, "include"),
+        frozenset(normalize_patterns(scope.exclude or [], "exclude")),
+    )
+
+
 def classify_doc_candidate(
-    repo_root: Path,
-    rel: Path,
-    *,
-    roots: Sequence[str],
-    include: Sequence[str] | None = None,
-    exclude: Sequence[str] | None = None,
-    check_ignore_marker: bool = True,
+    repo_root: Path, rel: Path, scope: DocScope, *, check_ignore_marker: bool = True
 ) -> DocCandidateClassification:
-    include_patterns = normalize_patterns(
-        include if include is not None else ["**/*.md"], "include"
-    )
-    extra = frozenset(normalize_patterns(exclude or [], "exclude"))
-    return _classify_doc_candidate_normalized(
-        repo_root,
-        rel,
-        roots=roots,
-        include_patterns=include_patterns,
-        exclude_patterns=extra,
-        check_ignore_marker=check_ignore_marker,
-    )
+    return _classify_normalized(repo_root, rel, _normalized(scope), check_ignore_marker)
 
 
-def _classify_doc_candidate_normalized(
-    repo_root: Path,
-    rel: Path,
-    *,
-    roots: Sequence[str],
-    include_patterns: Sequence[str],
-    exclude_patterns: frozenset[str],
-    check_ignore_marker: bool,
+def _classify_normalized(
+    repo_root: Path, rel: Path, scope: DocScope, check_ignore_marker: bool
 ) -> DocCandidateClassification:
-    rel_posix = rel.as_posix()
     exists = (repo_root / rel).exists()
-    under_roots = _under_roots(rel, roots)
-    included = bool(include_patterns) and matches_any(rel_posix, include_patterns)
-    excluded = _excluded(rel, exclude_patterns)
+    under_roots = _under_roots(rel, scope.roots)
+    included = bool(scope.include) and matches_any(rel.as_posix(), scope.include or ())
+    excluded = is_excluded(rel, frozenset(scope.exclude or ()))
     ignored = False
     if check_ignore_marker and exists and under_roots and included and not excluded:
         ignored = _has_ignore_marker(repo_root / rel)
@@ -212,42 +124,26 @@ def _classify_doc_candidate_normalized(
 
 
 def discover_docs(
-    repo_root: Path,
-    roots: Sequence[str],
-    mode: str = "git",
-    include: Sequence[str] | None = None,
-    include_untracked: bool = False,
-    exclude: Sequence[str] | None = None,
+    repo_root: Path, scope: DocScope, mode: str = "git", *, include_untracked: bool = False
 ) -> list[Path]:
-    include_patterns = normalize_patterns(
-        include if include is not None else ["**/*.md"], "include"
-    )
-    exclude_patterns = frozenset(normalize_patterns(exclude or [], "exclude"))
-
-    if include_patterns == []:
+    normalized = _normalized(scope)
+    if not normalized.include:
         return []
 
     if mode == "git":
-        candidates = _git_listed(repo_root, include_untracked)
+        candidates = git_listed(repo_root, include_untracked)
     else:
         candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
 
     out: list[Path] = []
     for rel in candidates:
-        classification = _classify_doc_candidate_normalized(
-            repo_root,
-            rel,
-            roots=roots,
-            include_patterns=include_patterns,
-            exclude_patterns=exclude_patterns,
-            check_ignore_marker=True,
-        )
+        classification = _classify_normalized(repo_root, rel, normalized, check_ignore_marker=True)
         if classification.in_scope and classification.exists:
             out.append(rel)
     return sorted(out)
 
 
-def _git_listed(repo_root: Path, include_untracked: bool) -> list[Path]:
+def git_listed(repo_root: Path, include_untracked: bool) -> list[Path]:
     args = ["git", "-C", str(repo_root), "ls-files", "--cached"]
     if include_untracked:
         args += ["--others", "--exclude-standard"]

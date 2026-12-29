@@ -139,11 +139,9 @@ def discover_doc_paths(repo_root: Path, cfg: Config) -> tuple[str, ...]:
         path.as_posix()
         for path in discover_docs(
             repo_root,
-            cfg.roots,
+            cfg.doc_scope(),
             cfg.mode,
-            include=cfg.include,
             include_untracked=cfg.index_untracked,
-            exclude=cfg.exclude,
         )
     )
 
