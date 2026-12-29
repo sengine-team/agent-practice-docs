@@ -32,6 +32,7 @@ def _block_links(
     env: EnvType,
     text: str,
     offsets: tuple[Span, ...],
+    *,
     heading_line: int | None,
 ) -> list[InlineLink]:
     inline = inline_ranges(parser, env, text)
@@ -89,5 +90,5 @@ def inline_links(source: bytes) -> tuple[InlineLink, ...]:
             continue
         offsets = tuple(raw.offsets[i] for i in positions)
         line = token_map[0] + 1 if heading else None
-        links.extend(_block_links(parser, env, token.content, offsets, line))
+        links.extend(_block_links(parser, env, token.content, offsets, heading_line=line))
     return tuple(links)

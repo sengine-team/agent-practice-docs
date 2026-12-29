@@ -111,6 +111,7 @@ class CheckFormat(enum.StrEnum):
 @writing_app.command("check")
 def writing_check(
     file: CheckFile,
+    *,
     repo: RepoOpt = None,
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
     profile: ProfileOpt = None,
@@ -168,6 +169,7 @@ def _session_fields(session: Session) -> dict[str, str]:
 @writing_app.command("prepare")
 def writing_prepare(
     file: EditFile,
+    *,
     session: NewSession,
     repo: RepoOpt = None,
     json_output: bool = typer.Option(False, "--json"),
@@ -235,6 +237,7 @@ def _verification_text(result: Verification) -> str:
 @writing_app.command("verify-edit")
 def writing_verify_edit(
     session: PreparedSession,
+    *,
     session_sha256: str = typer.Option(..., "--session-sha256"),
     apply: bool = typer.Option(False, "--apply", help="Copy a passing candidate over the source."),
     json_output: bool = typer.Option(False, "--json"),
@@ -263,6 +266,7 @@ def writing_verify_edit(
 @writing_app.command("link-commits")
 def writing_link_commits(
     file: PreviewFile,
+    *,
     git_repo: RequiredGitRepo,
     commit_url_template: str = typer.Option(..., "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
