@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 from typer.testing import CliRunner
 
 from agent_practice_docs.interfaces.cli import app
-from agent_practice_docs.workflows.documents.migrate import build_migration_plan, parse_ledger
+from agent_practice_docs.workflows.documents.ledger import parse_ledger
+from agent_practice_docs.workflows.documents.migrate import build_migration_plan
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:

@@ -191,9 +191,10 @@ def retire_handoff(
 ) -> Path:
     archive_dir.mkdir(parents=True, exist_ok=True)
     dest = archive_dir / predecessor.name
-    if not predecessor.exists():
+    try:
+        body = predecessor.read_text()
+    except FileNotFoundError:
         return dest  # idempotent: already archived (or nothing to do)
-    body = predecessor.read_text()
     # m5: catch HandoffError from read_frontmatter and re-raise naming the file
     try:
         fm = read_frontmatter(body)
@@ -218,7 +219,7 @@ def retire_handoff(
         + f'created: "{fm.get("created", today)}"\nlast_verified: "{today}"\n---\n\n'
     )
     dest.write_text(header + _insert_retirement_banner(after, banner))
-    predecessor.unlink()
+    predecessor.unlink(missing_ok=True)
     return dest
 
 

@@ -12,7 +12,7 @@ import pytest
 
 from agent_practice_docs.core.config import AbandonmentConfig, Config, WorkflowConfig, load_config
 from agent_practice_docs.core.parse import parse_markdown
-from agent_practice_docs.workflows.maintenance import index_health
+from agent_practice_docs.workflows.maintenance import doc_health, index_health
 from agent_practice_docs.workflows.maintenance.index_health import (
     IndexHealthFinding,
     build_index_health,
@@ -502,7 +502,7 @@ def test_unreconciled_conflict_doc_is_lifecycle_candidate(tmp_path: Path):
 
 def test_doc_health_resolves_kind(tmp_path: Path):
     parsed = parse_markdown("---\nKind: spec\nStatus: draft\n---\n# A\n")
-    dh = index_health._doc_health(  # pyright: ignore[reportPrivateUsage] - private helper unit test
+    dh = doc_health._doc_health(  # pyright: ignore[reportPrivateUsage] - private helper unit test
         "docs/specs/a.md", parsed, tmp_path, Config(roots=["docs"])
     )
     assert dh.kind == "spec"

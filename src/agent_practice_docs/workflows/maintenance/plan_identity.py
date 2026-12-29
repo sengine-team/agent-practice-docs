@@ -63,34 +63,39 @@ def current_git_head(repo_root: Path) -> str:
     return result.stdout.strip()
 
 
-def compute_plan_id(
-    *,
-    repo_root: Path,
-    config: Config | JsonObject,
-    db_baseline: DbBaseline | None,
-    candidate_filters: JsonObject,
-    operations: Sequence[JsonObject],
-    destinations: Sequence[str],
-    write_set_paths: Sequence[str | Path],
-    git_head: str | None = None,
-) -> str:
-    head = git_head if git_head is not None else current_git_head(repo_root)
-    write_set = fingerprint_write_set(repo_root, write_set_paths)
+@dataclass(frozen=True, kw_only=True)
+class PlanInputs:
+    """Everything a plan id is derived from."""
+
+    repo_root: Path
+    config: Config | JsonObject
+    db_baseline: DbBaseline | None
+    candidate_filters: JsonObject
+    operations: Sequence[JsonObject]
+    destinations: Sequence[str]
+    write_set_paths: Sequence[str | Path]
+    git_head: str | None = None
+
+
+def compute_plan_id(inputs: PlanInputs) -> str:
+    repo_root = inputs.repo_root
+    head = inputs.git_head if inputs.git_head is not None else current_git_head(repo_root)
+    write_set = fingerprint_write_set(repo_root, inputs.write_set_paths)
     normalized_destinations = tuple(
-        _destination_path(repo_root, destination) for destination in destinations
+        _destination_path(repo_root, destination) for destination in inputs.destinations
     )
     db_payload: JsonObject = (
-        db_baseline.identity_payload()
-        if db_baseline is not None
+        inputs.db_baseline.identity_payload()
+        if inputs.db_baseline is not None
         else {"available": False, "db_identity": None, "doc_paths": [], "reason": "not_read"}
     )
     payload: JsonObject = {
         "repo_root": str(repo_root.resolve()),
         "git_head": head,
-        "config_fingerprint": compute_config_fingerprint(config),
+        "config_fingerprint": compute_config_fingerprint(inputs.config),
         "db_baseline": db_payload,
-        "candidate_filters": candidate_filters,
-        "operations": cast("JsonValue", [dict(operation) for operation in operations]),
+        "candidate_filters": inputs.candidate_filters,
+        "operations": cast("JsonValue", [dict(operation) for operation in inputs.operations]),
         "destinations": list(normalized_destinations),
         "write_set": cast("JsonValue", [item.to_json() for item in write_set]),
     }

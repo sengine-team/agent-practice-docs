@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import subprocess
 from typing import TYPE_CHECKING, cast
 
@@ -53,6 +54,8 @@ __all__ = [
     "cleanup_manifest_relpath",
     "discover_doc_paths",
 ]
+
+_LOG = logging.getLogger(__name__)
 
 
 def apply_cleanup_plan(
@@ -120,6 +123,7 @@ def _apply_or_roll_back(
             rollback(repo_root, applied_operations)
             _reindex_current_files(repo_root, index_db)
         except Exception as rollback_exc:
+            _LOG.exception("cleanup rollback failed for plan %s", plan.plan_id)
             write_manifest(
                 repo_root,
                 manifest.with_phase(

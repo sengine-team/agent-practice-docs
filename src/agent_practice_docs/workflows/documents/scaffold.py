@@ -252,31 +252,46 @@ class SidecarInitResult:
     files: tuple[BootstrapItem, ...]
 
 
+def _exists(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
+
+
+def _bootstrap_directory(target_dir: Path, name: str, *, apply: bool) -> BootstrapItem:
+    path = target_dir / name
+    existed = _exists(path)
+    if apply:
+        path.mkdir(parents=True, exist_ok=True)
+    return BootstrapItem(name, existed, apply and not existed)
+
+
+def _bootstrap_file(target_dir: Path, name: str, content: str, *, apply: bool) -> BootstrapItem:
+    path = target_dir / name
+    existed = _exists(path)
+    if apply and not existed:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    return BootstrapItem(name, existed, apply and not existed)
+
+
+def _bootstrap_link(target_dir: Path, name: str, target: str, *, apply: bool) -> BootstrapItem:
+    path = target_dir / name
+    existed = _exists(path)
+    if apply and not existed:
+        path.symlink_to(target)
+    return BootstrapItem(name, existed, apply and not existed, target)
+
+
 def bootstrap_context(
     target_dir: Path, *, apply: bool = True
 ) -> tuple[list[BootstrapItem], list[BootstrapItem]]:
     """Preview or write context-init directories, files and CLAUDE.md pointer."""
-    dir_items: list[BootstrapItem] = []
-    for name in directories():
-        p = target_dir / name
-        existed = p.exists() or p.is_symlink()
-        if apply:
-            p.mkdir(parents=True, exist_ok=True)
-        dir_items.append(BootstrapItem(name, existed, apply and not existed))
-    file_items: list[BootstrapItem] = []
-    for name, content in files().items():
-        p = target_dir / name
-        existed = p.exists() or p.is_symlink()
-        if apply and not existed:
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(content, encoding="utf-8")
-        file_items.append(BootstrapItem(name, existed, apply and not existed))
-    for name, target in links().items():
-        p = target_dir / name
-        existed = p.exists() or p.is_symlink()
-        if apply and not existed:
-            p.symlink_to(target)
-        file_items.append(BootstrapItem(name, existed, apply and not existed, target))
+    dir_items = [_bootstrap_directory(target_dir, name, apply=apply) for name in directories()]
+    file_items = [
+        _bootstrap_file(target_dir, name, content, apply=apply) for name, content in files().items()
+    ]
+    file_items.extend(
+        _bootstrap_link(target_dir, name, target, apply=apply) for name, target in links().items()
+    )
     return dir_items, file_items
 
 
@@ -294,15 +309,15 @@ def _write_sidecar_toml(sidecar_dir: Path, upstream_root: Path) -> Path:
     toml_path = sidecar_dir / "sidecar.toml"
     quoted = str(upstream_root).replace("\\", "\\\\").replace('"', '\\"')
     app_line = f'app_root = "{quoted}"'
-    if toml_path.is_file():
+    try:
         existing = toml_path.read_text(encoding="utf-8")
-        if _APP_ROOT_LINE_RE.search(existing):
-            updated = _APP_ROOT_LINE_RE.sub(lambda _m: app_line, existing, count=1)
-        else:
-            updated = f"{app_line}\n{existing}" if existing else f"{app_line}\n"
-        toml_path.write_text(updated, encoding="utf-8")
+    except FileNotFoundError:
+        existing = ""
+    if _APP_ROOT_LINE_RE.search(existing):
+        updated = _APP_ROOT_LINE_RE.sub(lambda _m: app_line, existing, count=1)
     else:
-        toml_path.write_text(f"{app_line}\n", encoding="utf-8")
+        updated = f"{app_line}\n{existing}"
+    toml_path.write_text(updated, encoding="utf-8")
     return toml_path
 
 

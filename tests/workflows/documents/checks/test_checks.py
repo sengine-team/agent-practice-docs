@@ -534,16 +534,23 @@ def test_blocking_capable_types_drift_guard() -> None:
       form is currently used in list_issues).
     """
     import agent_practice_docs.workflows.documents.checks as checks_mod
+    from agent_practice_docs.workflows.documents import (
+        agent_structure,
+        feature_checks,
+        workflow_checks,
+    )
 
-    src = inspect.getsource(checks_mod)
-    tree = ast.parse(src)
+    trees = [
+        ast.parse(inspect.getsource(module))
+        for module in (checks_mod, agent_structure, feature_checks, workflow_checks)
+    ]
 
     # Types with a guaranteed-literal "error" severity.
     definite_error: set[str] = set()
     # Types with a variable severity (the variable CAN be "error").
     maybe_error: set[str] = set()
 
-    for node in ast.walk(tree):
+    for node in (node for tree in trees for node in ast.walk(tree)):
         if not isinstance(node, ast.Call):
             continue
         func = node.func

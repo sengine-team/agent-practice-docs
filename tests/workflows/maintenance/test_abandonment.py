@@ -20,7 +20,6 @@ def _m(
     freshness_days: int = 30,
 ) -> AbandonmentMetric:
     return compute_abandonment(
-        doc_anchor=doc_anchor,
         age_days=age_days,
         subject_churn=subject_churn,
         subject_velocity=subject_velocity,

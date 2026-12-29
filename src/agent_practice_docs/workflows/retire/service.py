@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.workflows.maintenance.plan_identity import (
+    PlanInputs,
     compute_config_fingerprint,
     compute_plan_id,
     fingerprint_write_set,
@@ -24,11 +25,13 @@ from agent_practice_docs.workflows.retire.models import (
     RetirementRequest,
 )
 from agent_practice_docs.workflows.retire.planning import (
-    candidate_filters_payload,
-    normalize_request,
     plan_destinations,
     plan_operations,
     plan_write_set_paths,
+)
+from agent_practice_docs.workflows.retire.requests import (
+    candidate_filters_payload,
+    normalize_request,
 )
 from agent_practice_docs.workflows.retire.scan import (
     RepoScan,
@@ -101,14 +104,16 @@ class DocRetireService:
         head = self._hooks.git_head_fn(self.repo_root)
         write_set = fingerprint_write_set(self.repo_root, write_set_paths)
         plan_id = compute_plan_id(
-            repo_root=self.repo_root,
-            config=config,
-            db_baseline=health.db_baseline,
-            candidate_filters=candidate_filters,
-            operations=operations,
-            destinations=destinations,
-            write_set_paths=write_set_paths,
-            git_head=head,
+            PlanInputs(
+                repo_root=self.repo_root,
+                config=config,
+                db_baseline=health.db_baseline,
+                candidate_filters=candidate_filters,
+                operations=operations,
+                destinations=destinations,
+                write_set_paths=write_set_paths,
+                git_head=head,
+            )
         )
 
         return RetirementPlan(
@@ -142,7 +147,7 @@ class DocRetireService:
             raise ApplyConfirmationError("confirm=True is required")
         if reviewed_plan_id != plan.plan_id:
             raise ApplyConfirmationError("reviewed_plan_id must match plan.plan_id")
-        assert_plan_current(plan, self.repo_root, self.db_path, self._hooks, self._replan)
+        assert_plan_current(plan, self.repo_root, self.db_path, self._hooks, self.plan)
         unresolved = [
             item.path
             for item in plan.items
@@ -165,8 +170,3 @@ class DocRetireService:
             reindexed=True,
             strict_checked=True,
         )
-
-    def _replan(
-        self, candidates: tuple[RetirementRequest, ...], include_stale: bool
-    ) -> RetirementPlan:
-        return self.plan(candidates=candidates, include_stale=include_stale)

@@ -24,7 +24,6 @@ class AbandonmentMetric:
 
 def compute_abandonment(
     *,
-    doc_anchor: date,
     age_days: int,
     subject_churn: int,
     subject_velocity: float,

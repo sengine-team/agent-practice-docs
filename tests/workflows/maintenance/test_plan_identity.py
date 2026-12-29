@@ -9,6 +9,7 @@ from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.path_safety import PathSafetyError
 from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.maintenance.plan_identity import (
+    PlanInputs,
     compute_config_fingerprint,
     compute_plan_id,
     fingerprint_write_set,
@@ -57,14 +58,16 @@ def _plan_inputs(repo_root: Path) -> PlanInputSet:
 
 def _compute_plan_id(inputs: PlanInputSet) -> str:
     return compute_plan_id(
-        repo_root=inputs.repo_root,
-        git_head=inputs.git_head,
-        config=inputs.config,
-        db_baseline=inputs.db_baseline,
-        candidate_filters=inputs.candidate_filters,
-        operations=inputs.operations,
-        destinations=inputs.destinations,
-        write_set_paths=inputs.write_set_paths,
+        PlanInputs(
+            repo_root=inputs.repo_root,
+            git_head=inputs.git_head,
+            config=inputs.config,
+            db_baseline=inputs.db_baseline,
+            candidate_filters=inputs.candidate_filters,
+            operations=inputs.operations,
+            destinations=inputs.destinations,
+            write_set_paths=inputs.write_set_paths,
+        )
     )
 
 

@@ -21,7 +21,7 @@ from agent_practice_docs.workflows.maintenance.cleanup_models import (
     QueuedDocRetirement,
 )
 from agent_practice_docs.workflows.maintenance.cleanup_references import collect_reference_counts
-from agent_practice_docs.workflows.maintenance.plan_identity import compute_plan_id
+from agent_practice_docs.workflows.maintenance.plan_identity import PlanInputs, compute_plan_id
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -93,13 +93,15 @@ def build_cleanup_plan(
         candidate_paths=docs,
     )
     plan_id = compute_plan_id(
-        repo_root=repo_root,
-        config=cfg,
-        db_baseline=db_baseline,
-        candidate_filters=cast("JsonObject", candidate_filters),
-        operations=_identity_operations(operations, queued_retirements),
-        destinations=[operation.to_path for operation in operations],
-        write_set_paths=write_set_paths,
+        PlanInputs(
+            repo_root=repo_root,
+            config=cfg,
+            db_baseline=db_baseline,
+            candidate_filters=cast("JsonObject", candidate_filters),
+            operations=_identity_operations(operations, queued_retirements),
+            destinations=[operation.to_path for operation in operations],
+            write_set_paths=write_set_paths,
+        )
     )
 
     return CleanupPlan(

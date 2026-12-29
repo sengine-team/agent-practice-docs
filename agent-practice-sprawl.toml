@@ -1246,7 +1246,7 @@ tests = [
 ]
 # The document workflows in workflows/documents/. The charter keeps the name `workflows` so the
 # charters that already import it keep their rules; workflows-maintenance builds on it.
-paths = ["src/agent_practice_docs/workflows/documents/checks.py", "src/agent_practice_docs/workflows/documents/handoff.py", "src/agent_practice_docs/workflows/documents/migrate.py", "src/agent_practice_docs/workflows/documents/refactor_refs.py"]
+paths = ["src/agent_practice_docs/workflows/documents/checks.py", "src/agent_practice_docs/workflows/documents/agent_structure.py", "src/agent_practice_docs/workflows/documents/code_spans.py", "src/agent_practice_docs/workflows/documents/feature_checks.py", "src/agent_practice_docs/workflows/documents/ledger.py", "src/agent_practice_docs/workflows/documents/workflow_checks.py", "src/agent_practice_docs/workflows/documents/handoff.py", "src/agent_practice_docs/workflows/documents/migrate.py", "src/agent_practice_docs/workflows/documents/refactor_refs.py"]
 budget_lines = 1617
 reason = "Measured 1406 nonblank lines plus 15 percent."
 owns = "Check, migrate and hand off governed documents, and scan their Markdown references."
@@ -1264,7 +1264,7 @@ exceptions = []
 [[module]]
 name = "workflows-maintenance"
 tests = ["tests/workflows/maintenance/**", "tests/workflows/retire/apply/test_doc_retire_apply_effects.py"]
-paths = ["src/agent_practice_docs/workflows/maintenance/abandonment.py", "src/agent_practice_docs/workflows/maintenance/index_health.py", "src/agent_practice_docs/workflows/maintenance/plan_identity.py"]
+paths = ["src/agent_practice_docs/workflows/maintenance/abandonment.py", "src/agent_practice_docs/workflows/maintenance/doc_health.py", "src/agent_practice_docs/workflows/maintenance/health_models.py", "src/agent_practice_docs/workflows/maintenance/index_health.py", "src/agent_practice_docs/workflows/maintenance/plan_identity.py"]
 budget_lines = 968
 reason = "Measured 842 nonblank lines plus 15 percent."
 owns = "Report index health and abandonment, and compute plan identity."
