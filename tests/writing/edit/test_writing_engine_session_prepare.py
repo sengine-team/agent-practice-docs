@@ -21,7 +21,7 @@ from agent_practice_docs.writing.edit.contract_lines import (
     parse_protect_lines,
     region_lines,
 )
-from agent_practice_docs.writing.scan.git_links import GitLinks
+from agent_practice_docs.writing.scan.git_resolve import GitLinks
 from agent_practice_docs.writing.standard import FrozenRegion
 from tests.writing.writing_engine_support import (
     BRIEF_DOC,

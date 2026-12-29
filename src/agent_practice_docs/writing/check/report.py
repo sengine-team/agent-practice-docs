@@ -18,14 +18,15 @@ from agent_practice_docs.writing.check.resolve import (
     resolved_references,
 )
 from agent_practice_docs.writing.scan.definitions import group_references
-from agent_practice_docs.writing.scan.git_links import GitLinks, GitResolver, inspect_references
-from agent_practice_docs.writing.scan.known_names import dependency_names
-from agent_practice_docs.writing.scan.rules import (
+from agent_practice_docs.writing.scan.eligibility import (
     EditorEligibility,
-    RuleProfile,
     assess_editor_eligibility,
-    scan,
 )
+from agent_practice_docs.writing.scan.findings import RuleProfile
+from agent_practice_docs.writing.scan.git_links import inspect_references
+from agent_practice_docs.writing.scan.git_resolve import GitLinks, GitResolver
+from agent_practice_docs.writing.scan.known_names import dependency_names
+from agent_practice_docs.writing.scan.rules import scan
 from agent_practice_docs.writing.scan.scope import extract_scope
 
 if TYPE_CHECKING:
@@ -33,9 +34,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.writing.scan.definitions import ReferenceGroup
+    from agent_practice_docs.writing.scan.document import ProseScope, ScopeContract
     from agent_practice_docs.writing.scan.git_links import GitReference
     from agent_practice_docs.writing.scan.rules import ScanReport
-    from agent_practice_docs.writing.scan.scope import ProseScope, ScopeContract
 
 
 def repo_config(repo: Path | None) -> Config:

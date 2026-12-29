@@ -6,13 +6,13 @@ from hashlib import sha256
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.type_defs import is_integer, is_list, is_object, parse_json_object
-from agent_practice_docs.writing.scan.rules import RuleProfile
-from agent_practice_docs.writing.scan.scope import Region, ScopeContract
+from agent_practice_docs.writing.scan.document import Region, ScopeContract
+from agent_practice_docs.writing.scan.findings import RuleProfile
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agent_practice_docs.writing.scan.scope import Span
+    from agent_practice_docs.writing.scan.document import Span
 
 
 def read_json(path: Path) -> dict[str, object]:

@@ -8,14 +8,15 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.writing.check.inbound import destinations
 from agent_practice_docs.writing.edit.offers import accepts
-from agent_practice_docs.writing.scan.scope import inline_links
+from agent_practice_docs.writing.scan.inline import inline_links
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
     from agent_practice_docs.writing.edit.offers import OfferedLink
-    from agent_practice_docs.writing.scan.scope import InlineLink, Span
+    from agent_practice_docs.writing.scan.document import Span
+    from agent_practice_docs.writing.scan.inline import InlineLink
 
 
 def _destinations(source: bytes) -> Counter[str]:

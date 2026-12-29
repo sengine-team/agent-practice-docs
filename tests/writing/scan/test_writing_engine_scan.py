@@ -4,12 +4,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.writing.scan.rules import (
-    RuleProfile,
-    assess_editor_eligibility,
-    scan,
-)
-from agent_practice_docs.writing.scan.scope import ScopeContract, extract_scope
+from agent_practice_docs.writing.scan.document import ScopeContract
+from agent_practice_docs.writing.scan.eligibility import assess_editor_eligibility
+from agent_practice_docs.writing.scan.findings import RuleProfile
+from agent_practice_docs.writing.scan.rules import scan
+from agent_practice_docs.writing.scan.scope import extract_scope
 from tests.writing.writing_engine_support import (
     compare_documents,
     contract_for,

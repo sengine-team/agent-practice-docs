@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from agent_practice_docs.core.type_defs import is_object, records
 from agent_practice_docs.writing.check.contract import read_json
 from agent_practice_docs.writing.edit.contract_lines import FrozenLines
-from agent_practice_docs.writing.scan.git_links import GitLinks
-from agent_practice_docs.writing.scan.scope import inline_links
+from agent_practice_docs.writing.scan.git_resolve import GitLinks
+from agent_practice_docs.writing.scan.inline import inline_links
 from tests.writing.writing_engine_support import (
     BRIEF_DOC,
     F9_LINK,

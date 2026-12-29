@@ -11,12 +11,12 @@ from urllib.parse import quote, unquote
 
 from agent_practice_docs.writing.check.inbound import heading_slugs
 from agent_practice_docs.writing.check.repo_files import git_files, walk_files, with_folders
-from agent_practice_docs.writing.scan.rules import location
+from agent_practice_docs.writing.scan.findings import location
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from agent_practice_docs.writing.scan.scope import Block, ProseScope
+    from agent_practice_docs.writing.scan.document import Block, ProseScope
 
 # The one place the untracked-file policy lives. An untracked file may never be
 # committed, so a link to it could break; flip this to offer those links too.

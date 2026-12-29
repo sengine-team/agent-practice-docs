@@ -14,8 +14,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from agent_practice_docs.writing.scan.definitions import ReferenceGroup
+    from agent_practice_docs.writing.scan.eligibility import EditorEligibility
     from agent_practice_docs.writing.scan.git_links import GitReference
-    from agent_practice_docs.writing.scan.rules import EditorEligibility, ScanReport
+    from agent_practice_docs.writing.scan.rules import ScanReport
 
 
 class ScanOutput(Protocol):

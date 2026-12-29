@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, override
 
+from prose_document import Source, markdown, markdown_source
 from prose_link_targets import fragment_target, markdown_hrefs
-from prose_scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
     from pathlib import Path

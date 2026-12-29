@@ -17,7 +17,7 @@ from agent_practice_docs.writing.check.report import CheckOptions
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agent_practice_docs.writing.scan.git_links import GitLinks
+    from agent_practice_docs.writing.scan.git_resolve import GitLinks
 
 LinkSources = Annotated[
     list[Path] | None,

@@ -67,7 +67,7 @@ def main() -> int:
     sys.dont_write_bytecode = True
     args = _parser().parse_args()
     try:
-        from prose_git import GitLinks
+        from prose_git_resolve import GitLinks
         from prose_render import scan_text
         from prose_report import ScanRequest, scan_document
 

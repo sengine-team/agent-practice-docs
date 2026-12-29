@@ -7,14 +7,14 @@ from __future__ import annotations
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from prose_rules import RuleProfile
-from prose_scope import Region, ScopeContract
+from prose_document import Region, ScopeContract
+from prose_findings import RuleProfile
 from prose_types import is_integer, is_list, is_object, parse_json_object
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from prose_scope import Span
+    from prose_document import Span
 
 
 def read_json(path: Path) -> dict[str, object]:

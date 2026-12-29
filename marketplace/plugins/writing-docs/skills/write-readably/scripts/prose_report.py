@@ -11,9 +11,11 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from prose_definitions import ReferenceGroup
-    from prose_git import GitLinks, GitReference
-    from prose_rules import EditorEligibility, ScanReport
-    from prose_scope import ProseScope, ScopeContract
+    from prose_document import ProseScope, ScopeContract
+    from prose_eligibility import EditorEligibility
+    from prose_git import GitReference
+    from prose_git_resolve import GitLinks
+    from prose_rules import ScanReport
 
 
 def draft_scope(
@@ -50,7 +52,8 @@ def draft_scope(
 def inspect_git(
     scope: ProseScope, git_repo: Path | None, links: GitLinks
 ) -> tuple[GitReference, ...]:
-    from prose_git import GitResolver, inspect_references
+    from prose_git import inspect_references
+    from prose_git_resolve import GitResolver
 
     if git_repo is None:
         if links.commit or links.compare:
@@ -86,9 +89,10 @@ def scan_document(
 ) -> ScanResult:
     """Scan one document and build the JSON that ``scan --format json`` prints."""
     from prose_definitions import group_references
+    from prose_eligibility import assess_editor_eligibility
     from prose_known import dependency_names
     from prose_paths import tracked_paths
-    from prose_rules import assess_editor_eligibility, scan
+    from prose_rules import scan
 
     repo, git_repo = request.repo, request.git_repo
     scope, loaded = draft_scope(file, source, contract, repo, request.reference_sources)

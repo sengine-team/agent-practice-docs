@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.writing.scan.rules import EditorEligibility
+    from agent_practice_docs.writing.scan.eligibility import EditorEligibility
 
 __all__ = [
     "RULE_NAMES",

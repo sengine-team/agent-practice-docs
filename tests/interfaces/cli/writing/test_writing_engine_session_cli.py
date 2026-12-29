@@ -25,7 +25,7 @@ from tests.conftest import make_git_repo as _make_git_repo
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from agent_practice_docs.writing.scan.scope import ProseScope, ScopeContract
+    from agent_practice_docs.writing.scan.document import ProseScope, ScopeContract
 
 runner = CliRunner()
 

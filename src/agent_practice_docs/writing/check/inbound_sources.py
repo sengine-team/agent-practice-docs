@@ -19,8 +19,8 @@ from agent_practice_docs.writing.check.repo_files import (
     listed_markdown,
     stderr_text,
 )
+from agent_practice_docs.writing.scan.document import Source, markdown, markdown_source
 from agent_practice_docs.writing.scan.link_targets import fragment_target, markdown_hrefs
-from agent_practice_docs.writing.scan.scope import Source, markdown, markdown_source
 
 if TYPE_CHECKING:
     from pathlib import Path

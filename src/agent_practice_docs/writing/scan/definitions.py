@@ -2,33 +2,30 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from hashlib import sha256
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, final
 
-from agent_practice_docs.writing.scan.rules import is_opaque_reference, sentence_spans
-from agent_practice_docs.writing.scan.scope import Source, markdown, markdown_source
+from agent_practice_docs.writing.scan.document import Source, markdown, markdown_source
+from agent_practice_docs.writing.scan.explicit_names import (
+    explicit_name,
+    usable_label,
+    visible_text,
+)
+from agent_practice_docs.writing.scan.findings import sentence_spans
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from markdown_it.token import Token
 
-    from agent_practice_docs.writing.scan.rules import Finding
+    from agent_practice_docs.writing.scan.findings import Finding
+
 
 REFERENCE_RULES = frozenset({"bare-plan-id", "unexplained-reference"})
 _ID_COLUMN = frozenset({"id", "reference", "identifier"})
 _NAME_COLUMN = frozenset({"name", "title", "label", "meaning", "description"})
-_PREFIX = re.compile(r"^(?:\[[ xX]\]\s+)?(?:(?:task|step|phase|finding)\s+)?", re.I)
-_DELIMITER = re.compile(r":\s+|\s+[\u2013\u2014-]\s+")
-_PARENTHETICAL = re.compile(r"(.+?)\s+\(([^\s()]+)\)$")
-_GENERIC_LABEL = re.compile(
-    r"^(?:(?:see|refer to|look up|same as)\b|(?:above|below|tbd|todo|unknown|commit|commits|"
-    r"hash|digest|checksum|reference|source|url|link|path|file|flag|id|identifier)\.?$)",
-    re.I,
-)
 
 
 @dataclass(frozen=True)
@@ -54,110 +51,74 @@ class ReferenceGroup:
     occurrences: tuple[Occurrence, ...]
 
 
-def _visible_text(token: Token) -> tuple[str, str]:
-    children = token.children or ()
-    if any(child.type == "html_inline" for child in children):
-        return "", ""
-    text: list[str] = []
-    syntax: list[str] = []
-    for child in children:
-        if child.type == "text":
-            text.append(child.content)
-            syntax.append(child.content)
-        elif child.type == "code_inline":
-            text.append(child.content)
-            syntax.append("\0" * len(child.content))
-    return "".join(text), "".join(syntax)
+@final
+class _Reader:
+    """Collect the definitions of one Markdown file, one token at a time."""
 
+    def __init__(self, path: Path, source: bytes, references: set[str]) -> None:
+        self.found: defaultdict[str, list[Definition]] = defaultdict(list)
+        self._path = str(path)
+        self._digest = sha256(source).hexdigest()
+        self._references = references
+        self._row: list[str] = []
+        self._row_line: int | None = None
+        self._columns: tuple[int, int] | None = None
+        self._in_header = False
+        self._in_table = False
 
-def _usable_label(label: str) -> bool:
-    return (
-        2 <= len(label) <= 150
-        and any(char.isalpha() for char in label)
-        and _GENERIC_LABEL.match(label) is None
-        and not is_opaque_reference(label.rstrip("."))
-    )
+    def feed(self, token: Token, previous: Token) -> None:
+        kind = token.type
+        if kind in {"table_open", "table_close"}:
+            self._in_table = kind == "table_open"
+            if self._in_table:
+                self._columns = None
+        elif kind in {"thead_open", "thead_close"}:
+            self._in_header = kind == "thead_open"
+        elif kind == "tr_open" and token.map:
+            self._row, self._row_line = [], token.map[0] + 1
+        elif kind == "tr_close" and self._row_line is not None:
+            self._end_row(self._row_line)
+        elif kind == "inline" and token.map:
+            self._inline(token, token.map[0] + 1, heading=previous.type == "heading_open")
 
+    def _add(self, reference: str, label: str, line: int) -> None:
+        self.found[reference].append(Definition(label, self._path, line, self._digest))
 
-def _explicit_name(
-    text: str, syntax: str, references: set[str], *, heading: bool
-) -> tuple[str, str] | None:
-    leading = len(text) - len(text.lstrip())
-    text = text.strip()
-    syntax = syntax[leading : leading + len(text)]
-    prefix = _PREFIX.match(text)
-    if prefix is not None:
-        text, syntax = text[prefix.end() :], syntax[prefix.end() :]
-    if separator := _DELIMITER.search(syntax):
-        left = text[: separator.start()].strip()
-        right = text[separator.end() :].strip()
-        if left in references and _usable_label(right):
-            return left, right
-        if right.rstrip(".") in references and _usable_label(left):
-            return right.rstrip("."), left
-    if heading and (match := _PARENTHETICAL.fullmatch(text)):
-        label, reference = match.groups()
-        if (
-            syntax[match.start(2) - 1] == "("
-            and syntax.endswith(")")
-            and reference in references
-            and _usable_label(label)
-        ):
-            return reference, label
-    return None
+    def _end_row(self, line: int) -> None:
+        row = self._row
+        if self._in_header:
+            ids = [i for i, label in enumerate(row) if label.casefold() in _ID_COLUMN]
+            names = [i for i, label in enumerate(row) if label.casefold() in _NAME_COLUMN]
+            if len(ids) == len(names) == 1:
+                self._columns = ids[0], names[0]
+        elif self._columns is not None and len(row) > max(self._columns):
+            reference, label = row[self._columns[0]], row[self._columns[1]]
+            if reference in self._references and usable_label(label):
+                self._add(reference, label, line)
+
+    def _inline(self, token: Token, line: int, *, heading: bool) -> None:
+        text, syntax = visible_text(token)
+        if self._in_table:
+            self._row.append(text.strip())
+            return
+        if "\n" in token.content:
+            return
+        spans = [(0, len(text))] if heading else sentence_spans(text)
+        for start, end in spans:
+            entry = explicit_name(
+                text[start:end], syntax[start:end], self._references, heading=heading
+            )
+            if entry is not None:
+                self._add(*entry, line)
 
 
 def _definitions(path: Path, source: bytes, references: set[str]) -> dict[str, list[Definition]]:
     doc, _ = markdown_source(Source.from_bytes(source))
     tokens = markdown().parse(doc)
-    definitions: defaultdict[str, list[Definition]] = defaultdict(list)
-    digest = sha256(source).hexdigest()
-    row: list[str] = []
-    row_line: int | None = None
-    columns: tuple[int, int] | None = None
-    in_header = False
-    in_table = False
+    reader = _Reader(path, source, references)
     for i, token in enumerate(tokens):
-        if token.type == "table_open":
-            in_table = True
-            columns = None
-        elif token.type == "table_close":
-            in_table = False
-        elif token.type == "thead_open":
-            in_header = True
-        elif token.type == "thead_close":
-            in_header = False
-        elif token.type == "tr_open" and token.map:
-            row, row_line = [], token.map[0] + 1
-        elif token.type == "tr_close" and row_line is not None:
-            if in_header:
-                id_columns = [i for i, label in enumerate(row) if label.casefold() in _ID_COLUMN]
-                name_columns = [
-                    i for i, label in enumerate(row) if label.casefold() in _NAME_COLUMN
-                ]
-                if len(id_columns) == len(name_columns) == 1:
-                    columns = id_columns[0], name_columns[0]
-            elif columns is not None and len(row) > max(columns):
-                reference, label = row[columns[0]], row[columns[1]]
-                if reference in references and _usable_label(label):
-                    definitions[reference].append(Definition(label, str(path), row_line, digest))
-        elif token.type == "inline" and token.map:
-            text, syntax = _visible_text(token)
-            if in_table:
-                row.append(text.strip())
-            elif "\n" not in token.content:
-                heading = tokens[i - 1].type == "heading_open"
-                spans = [(0, len(text))] if heading else sentence_spans(text)
-                for start, end in spans:
-                    entry = _explicit_name(
-                        text[start:end], syntax[start:end], references, heading=heading
-                    )
-                    if entry is not None:
-                        reference, label = entry
-                        definitions[reference].append(
-                            Definition(label, str(path), token.map[0] + 1, digest)
-                        )
-    return dict(definitions)
+        reader.feed(token, tokens[i - 1])
+    return dict(reader.found)
 
 
 def group_references(

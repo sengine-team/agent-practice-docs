@@ -18,7 +18,7 @@ from agent_practice_docs.writing.edit.contract_lines import parse_protect_lines
 from agent_practice_docs.writing.edit.integrity import compare
 from agent_practice_docs.writing.edit.session import PrepareOptions, prepare
 from agent_practice_docs.writing.edit.verification import verify
-from agent_practice_docs.writing.scan.git_links import GitLinks
+from agent_practice_docs.writing.scan.git_resolve import GitLinks
 from agent_practice_docs.writing.scan.scope import extract_scope
 
 if TYPE_CHECKING:

@@ -16,8 +16,9 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from prose_definitions import ReferenceGroup
+    from prose_eligibility import EditorEligibility
     from prose_git import GitReference
-    from prose_rules import EditorEligibility, ScanReport
+    from prose_rules import ScanReport
 
 
 class ScanOutput(Protocol):
