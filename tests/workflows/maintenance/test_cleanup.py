@@ -8,7 +8,10 @@ import pytest
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.path_safety import PathSafetyError
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,
     CleanupReview,
@@ -207,7 +210,7 @@ def test_apply_with_stale_plan_id_fails_after_db_baseline_changes(tmp_path: Path
     plan = build_cleanup_plan(repo)
     db_path = repo / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir()
-    build_index(repo, load_config(repo), db_path, semantic=False)
+    build_index(repo, load_config(repo), db_path, BuildOptions(semantic=False))
 
     with pytest.raises(CleanupApplyError, match="plan id"):
         apply_cleanup_plan(repo, CleanupReview(plan=plan, plan_id=plan.plan_id, confirm=True))

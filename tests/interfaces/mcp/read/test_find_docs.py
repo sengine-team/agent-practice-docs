@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
-from agent_practice_docs.index.indexer import Index
+from agent_practice_docs.index.indexer import BuildOptions, Index
 from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
 from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.retrieval.search import SearchOptions
@@ -36,9 +36,12 @@ def test_read_only_mcp_tools_do_not_request_semantic_index(
     calls: list[bool] = []
     original = _srv_state.build_index
 
-    def wrapped(repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True) -> Index:
-        calls.append(semantic)
-        return original(repo_root, config, db_path, semantic=semantic)
+    def wrapped(
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
+    ) -> Index:
+        options = options or BuildOptions()
+        calls.append(options.semantic)
+        return original(repo_root, config, db_path, options)
 
     monkeypatch.setattr(_srv_state, "build_index", wrapped)
     tools = server_lazy_tools.build_tools(repo)
@@ -73,9 +76,9 @@ def test_find_docs_requests_semantic_index_by_default(
     calls: list[bool] = []
 
     def fake_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions
     ) -> Index:
-        calls.append(semantic)
+        calls.append(options.semantic)
         return Index(
             graph=Graph([], []),
             backend=SqliteFtsBackend(db_path),

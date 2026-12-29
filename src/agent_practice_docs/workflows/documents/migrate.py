@@ -9,7 +9,11 @@ from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.issues import summarize_issues
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
-from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    Index,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import list_issues
 from agent_practice_docs.workflows.documents.ledger import LedgerRecord, parse_ledger
 
@@ -152,7 +156,7 @@ def build_migration_plan(
     cfg = load_config(repo)
     db = repo / ".agent-practice-docs" / "index.db"
     ensure_agent_practice_docs_dir(repo)
-    index = build_index(repo, cfg, db, semantic=False)
+    index = build_index(repo, cfg, db, BuildOptions(semantic=False))
 
     deduped_records, ledger_rel = _ledger_records(repo, ledger)
     ledger_by_doc = {record.doc for record in deduped_records}

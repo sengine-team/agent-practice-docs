@@ -14,7 +14,11 @@ from agent_practice_docs.core.config import (
     resolve_workspace,
 )
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
-from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    Index,
+    build_index,
+)
 from agent_practice_docs.index.md_state import (
     MarkdownStateInspectionError,
     MarkdownStateReport,
@@ -79,20 +83,24 @@ def load_index(
             repo,
             cfg,
             db,
-            semantic=semantic,
-            build_vectors=build_vectors,
-            reference_edges=reference_edges,
-            cache=cache,
-            app_root=app_root,
+            BuildOptions(
+                semantic=semantic,
+                build_vectors=build_vectors,
+                reference_edges=reference_edges,
+                cache=cache,
+                app_root=app_root,
+            ),
         )
     return build_index(
         repo,
         cfg,
         db,
-        semantic=semantic,
-        build_vectors=build_vectors,
-        reference_edges=reference_edges,
-        cache=cache,
+        BuildOptions(
+            semantic=semantic,
+            build_vectors=build_vectors,
+            reference_edges=reference_edges,
+            cache=cache,
+        ),
     )
 
 

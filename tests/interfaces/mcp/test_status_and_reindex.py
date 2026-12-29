@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_object, make_git_repo
@@ -167,7 +168,7 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
     baseline_seen_by_build: list[bool] = []
 
     def wrapped_build_index(
-        repo_root: Path, config: Config, db: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db: Path, options: BuildOptions | None = None
     ) -> Index:
         con = sqlite3.connect(db)
         try:
@@ -175,7 +176,7 @@ def test_agent_practice_docs_reindex_health_captures_baseline_before_rebuild(
         finally:
             con.close()
         baseline_seen_by_build.append("docs/missing.md" in paths)
-        return original(repo_root, config, db, semantic=semantic)
+        return original(repo_root, config, db, options or BuildOptions())
 
     with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
@@ -229,10 +230,11 @@ def test_agent_practice_docs_reindex_is_lexical_by_default(tmp_path: Path) -> No
     original = _srv_state.build_index
 
     def wrapped_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        calls.append(semantic)
-        return original(repo_root, config, db_path, semantic=semantic)
+        options = options or BuildOptions()
+        calls.append(options.semantic)
+        return original(repo_root, config, db_path, options)
 
     with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
@@ -253,10 +255,11 @@ def test_agent_practice_docs_status_stays_lexical_after_semantic_reindex(tmp_pat
     original = _srv_state.build_index
 
     def wrapped_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        calls.append(semantic)
-        return original(repo_root, config, db_path, semantic=semantic)
+        options = options or BuildOptions()
+        calls.append(options.semantic)
+        return original(repo_root, config, db_path, options)
 
     with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
@@ -342,10 +345,11 @@ def test_repeated_agent_practice_docs_status_calls_do_not_rebuild_unchanged_repo
     original = _srv_state.build_index
 
     def wrapped_build_index(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        calls.append(semantic)
-        return original(repo_root, config, db_path, semantic=semantic)
+        options = options or BuildOptions()
+        calls.append(options.semantic)
+        return original(repo_root, config, db_path, options)
 
     with mock.patch.object(_srv_state, "build_index", wrapped_build_index):
         mcp = _srv.build_server(repo)
@@ -371,10 +375,10 @@ def test_status_does_not_tear_down_hybrid_on_unchanged_corpus(
     real_build = build_index_module_state.build_index
 
     def spy_build(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = False
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
         calls.append(True)
-        return real_build(repo_root, config, db_path, semantic=semantic)
+        return real_build(repo_root, config, db_path, options or BuildOptions())
 
     monkeypatch.setattr("agent_practice_docs.interfaces.mcp.state.build_index", spy_build)
     out = json_object(tools.status())

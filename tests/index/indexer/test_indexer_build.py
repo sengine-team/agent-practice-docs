@@ -9,7 +9,10 @@ import pytest
 import agent_practice_docs.index.loading as _loading_mod
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import make_git_repo
 
@@ -58,7 +61,9 @@ def test_build_index_reraises_semantic_daemon_error_in_forced_mode(
     make_git_repo(tmp_path, {"docs/a.md": "# A\n\nreader state design\n"})
 
     with pytest.raises(embed.SemanticDaemonError):
-        build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=True)
+        build_index(
+            tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=True)
+        )
 
 
 def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
@@ -76,7 +81,9 @@ def test_build_index_non_forced_hybrid_failure_falls_back_to_fts(
     monkeypatch.setattr(hybrid, "HybridBackend", FailingHybridBackend)
     make_git_repo(tmp_path, {"docs/a.md": "# A\n\nreader state design\n"})
 
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=True)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=True)
+    )
 
     assert isinstance(idx.backend, SqliteFtsBackend)
 
@@ -133,7 +140,7 @@ def test_warm_no_change_zero_parse_and_git_mtime_calls(
     monkeypatch.setattr(_loading_mod, "git_mtime", spy_git_mtime)
 
     # Cold build — must populate the cache; spies must fire.
-    build_index(repo, cfg, db_cache, semantic=False, cache=True)
+    build_index(repo, cfg, db_cache, BuildOptions(semantic=False, cache=True))
     cold_parse_count = parse_count
     cold_git_mtime_count = git_mtime_count
     assert cold_parse_count > 0, "cold build should have called parse_markdown"
@@ -144,13 +151,13 @@ def test_warm_no_change_zero_parse_and_git_mtime_calls(
     git_mtime_count = 0
 
     # Warm build (same db, no file changes) — spies must NOT fire.
-    warm = build_index(repo, cfg, db_cache, semantic=False, cache=True)
+    warm = build_index(repo, cfg, db_cache, BuildOptions(semantic=False, cache=True))
     assert parse_count == 0, f"warm build called parse_markdown {parse_count} times; expected 0"
     assert git_mtime_count == 0, f"warm build called git_mtime {git_mtime_count} times; expected 0"
 
     # Full build for equivalence comparison.
     db_full = tmp_path / "full.db"
-    full = build_index(repo, cfg, db_full, semantic=False, cache=False)
+    full = build_index(repo, cfg, db_full, BuildOptions(semantic=False, cache=False))
 
     assert list_issues(warm) == list_issues(full)
     assert warm.graph.edges == full.graph.edges

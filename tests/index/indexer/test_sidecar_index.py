@@ -8,7 +8,10 @@ import pytest
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.model import EdgeKind
 from agent_practice_docs.core.path_safety import ensure_agent_practice_docs_dir
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import list_issues
 
 if TYPE_CHECKING:
@@ -81,7 +84,10 @@ def test_sidecar_index_cross_repo_refs_links_and_zero_upstream_writes(
     cfg = load_config(sidecar)
     db_dir = ensure_agent_practice_docs_dir(sidecar)
     idx = build_index(
-        sidecar, cfg, db_dir / "index.db", semantic=False, cache=True, app_root=upstream
+        sidecar,
+        cfg,
+        db_dir / "index.db",
+        BuildOptions(semantic=False, cache=True, app_root=upstream),
     )
     try:
         assert "docs/features/alpha.md" in idx.graph.nodes

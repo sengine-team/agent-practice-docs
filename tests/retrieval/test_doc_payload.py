@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, TypedDict, Unpack
 import pytest
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.indexer import BuildOptions, Index, build_index
 from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from tests.conftest import make_git_repo
 
@@ -56,7 +56,9 @@ def index(tmp_path: Path) -> Index:
     repo = tmp_path / "repo"
     repo.mkdir()
     make_git_repo(repo, {"docs/doc.md": _DOC, "docs/plain.md": "one\ntwo"})
-    return build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    return build_index(
+        repo, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
 
 
 def _view(index: Index, path: str = "docs/doc.md", **options: Unpack[_Options]) -> str:

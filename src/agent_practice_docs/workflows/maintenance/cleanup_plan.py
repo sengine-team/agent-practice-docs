@@ -10,7 +10,7 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_path,
     validate_source_path,
 )
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.index.store.db_baseline import DbBaseline, read_db_baseline
 from agent_practice_docs.workflows.maintenance.cleanup_models import (
     CleanupMoveOperation,
@@ -154,7 +154,7 @@ def _cleanup_destination(path: str) -> str | None:
 
 def _lifecycle_statuses(repo_root: Path, cfg: Config) -> dict[str, str]:
     with tempfile.TemporaryDirectory(prefix="agent-practice-docs-cleanup-plan-") as tmp:
-        index = build_index(repo_root, cfg, Path(tmp) / "index.db", semantic=False)
+        index = build_index(repo_root, cfg, Path(tmp) / "index.db", BuildOptions(semantic=False))
         try:
             out: dict[str, str] = {}
             for path, node in index.graph.nodes.items():

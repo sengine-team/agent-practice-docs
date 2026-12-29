@@ -10,6 +10,7 @@ import sys
 import textwrap
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.cli import app
 from tests.interfaces.cli.cli_support import (
     ROOT_SRC,
@@ -23,7 +24,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.index.indexer import Index
+    from agent_practice_docs.index.indexer import (
+        Index,
+    )
 
 
 def _seed_vectors(db_path: Path, model_id: str, count: int) -> None:
@@ -130,25 +133,11 @@ def test_check_uses_lexical_backend_not_embedder(tmp_path: Path):
     captured: list[tuple[bool, object]] = []
 
     def _patched_build_index(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        build_vectors: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        idx = build_index(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            build_vectors=build_vectors,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
-        captured.append((semantic, idx.backend))
+        options = options or BuildOptions()
+        idx = build_index(repo_root, config, db_path, options)
+        captured.append((options.semantic, idx.backend))
         return idx
 
     import unittest.mock as mock

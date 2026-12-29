@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_list, json_object
@@ -48,24 +49,12 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
     original_build_index = server_state.build_index
 
     def slow_semantic_build(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        if semantic:
+        options = options or BuildOptions()
+        if options.semantic:
             sleep_search_budget(10.0)
-        return original_build_index(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
+        return original_build_index(repo_root, config, db_path, options)
 
     monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 6.0)
     monkeypatch.setattr(server_helpers, "MCP_SEARCH_LEXICAL_RESERVE_SEC", 5.5)
@@ -255,10 +244,10 @@ def test_ensure_fresh_lock_limits_rebuilds(tmp_path: Path) -> None:
     original_build = _srv_state.build_index
 
     def counting_build(
-        repo_root: Path, config: Config, db_path: Path, *, semantic: bool = True
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
         build_count["n"] += 1
-        return original_build(repo_root, config, db_path, semantic=semantic)
+        return original_build(repo_root, config, db_path, options or BuildOptions())
 
     # Trigger staleness by writing a new file
     (repo / "docs" / "new.md").write_text("# New\n\nfresh content\n")

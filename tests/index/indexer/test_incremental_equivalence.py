@@ -46,7 +46,10 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.core.config import Config
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import git_run, make_git_repo
 
@@ -644,7 +647,7 @@ def test_warm_equals_full(
     # STEP 2 — Cold build (populates cache when Task 3 lands)
     # -----------------------------------------------------------------------
     db_cache = tmp_path / "cache.db"
-    build_index(repo, cfg_cold, db_cache, semantic=False, cache=True)
+    build_index(repo, cfg_cold, db_cache, BuildOptions(semantic=False, cache=True))
 
     # -----------------------------------------------------------------------
     # STEP 3 — Apply shape's edit → state B (and any monkeypatching)
@@ -656,8 +659,8 @@ def test_warm_equals_full(
     # STEP 4 & 5 — Warm build (cache=True) and full build (cache=False)
     # -----------------------------------------------------------------------
     db_full = tmp_path / "full.db"
-    warm = build_index(repo, cfg_warm, db_cache, semantic=False, cache=True)
-    full = build_index(repo, cfg_warm, db_full, semantic=False, cache=False)
+    warm = build_index(repo, cfg_warm, db_cache, BuildOptions(semantic=False, cache=True))
+    full = build_index(repo, cfg_warm, db_full, BuildOptions(semantic=False, cache=False))
 
     # -----------------------------------------------------------------------
     # STEP 6 — Assert byte-identical output on all three projections
@@ -686,7 +689,7 @@ def test_randomized_n_edits(tmp_path: Path) -> None:
     db_cache = tmp_path / "cache.db"
 
     # Cold build
-    build_index(repo, cfg, db_cache, semantic=False, cache=True)
+    build_index(repo, cfg, db_cache, BuildOptions(semantic=False, cache=True))
 
     _edit_choices: list[str] = ["edit_a", "edit_b", "add_d", "edit_c"]
     d_exists = False
@@ -708,6 +711,6 @@ def test_randomized_n_edits(tmp_path: Path) -> None:
             (repo / "docs/c.md").write_text(f"# Gamma\n\nSee [Alpha](a.md). step-{step}\n")
 
         db_full = tmp_path / f"full_{step}.db"
-        warm = build_index(repo, cfg, db_cache, semantic=False, cache=True)
-        full = build_index(repo, cfg, db_full, semantic=False, cache=False)
+        warm = build_index(repo, cfg, db_cache, BuildOptions(semantic=False, cache=True))
+        full = build_index(repo, cfg, db_full, BuildOptions(semantic=False, cache=False))
         _assert_warm_equals_full(warm, full)

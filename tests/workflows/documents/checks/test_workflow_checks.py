@@ -7,7 +7,10 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import has_blocking, list_issues
 from tests.conftest import make_git_repo  # a HELPER fn (root, files), NOT a pytest fixture
 
@@ -20,7 +23,7 @@ def test_legacy_unverified_flagged(tmp_path: Path):
         tmp_path, {"docs/specs/old.md": "# Old\n\nno agent index block\n"}
     )  # -> inferred spec/active
     cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, legacy_unverified=True))
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["legacy_unverified"])
     assert any(
         i.type == "legacy_unverified"
@@ -42,7 +45,7 @@ def test_legacy_unverified_not_fired_for_dead_status(tmp_path: Path):
         },
     )
     cfg = Config(roots=["docs"], workflow=WorkflowConfig(enabled=True, legacy_unverified=True))
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["legacy_unverified"])
     assert not any(i.type == "legacy_unverified" for i in issues)
 
@@ -58,7 +61,7 @@ def test_required_section_missing(tmp_path: Path):
         roots=["docs"],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert any(
         i.type == "missing_section" and i.path == "docs/specs/a.md" and i.severity == "error"
@@ -80,7 +83,7 @@ def test_missing_section_live_advisory_is_not_blocking(tmp_path: Path) -> None:
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
         checks=CheckConfig(required_section_live_status_severity="advisory"),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert any(
         i.type == "missing_section" and i.path == "docs/specs/a.md" and i.severity == "advisory"
@@ -130,7 +133,7 @@ def test_advisory_required_sections_for_authored_kinds_do_not_block(tmp_path: Pa
         ),
         checks=CheckConfig(required_section_live_status_severity="advisory"),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert issues
     assert {i.path for i in issues} == {
@@ -158,7 +161,7 @@ def test_missing_section_ids_are_unique_per_required_heading(tmp_path: Path) -> 
             required_sections={"spec": ["Adversarial Review", "Resolution"]},
         ),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert {i.target for i in issues} == {"Adversarial Review", "Resolution"}
     assert len({make_issue_id(i) for i in issues}) == len(issues)
@@ -179,7 +182,7 @@ def test_missing_frontmatter_on_touched(tmp_path: Path):
         ),
     )
     idx = build_index(
-        repo, cfg, repo / "i.db", semantic=False
+        repo, cfg, repo / "i.db", BuildOptions(semantic=False)
     )  # check gate stays LEXICAL — no embedding
     issues = list_issues(idx, types=["missing_frontmatter"])
     assert any(i.type == "missing_frontmatter" and i.path == "docs/new.md" for i in issues)
@@ -206,7 +209,7 @@ Last verified: 2026-06-24
             enabled=True, enforce_frontmatter_on_touched=True, frontmatter_base="HEAD"
         ),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_frontmatter"])
     assert any(i.type == "missing_frontmatter" and i.path == "docs/missing.md" for i in issues)
     assert not any(
@@ -217,7 +220,7 @@ Last verified: 2026-06-24
 def test_workflow_disabled_emits_no_workflow_issues(tmp_path: Path):
     repo = make_git_repo(tmp_path, {"docs/specs/old.md": "# Old\n\nno metadata\n"})
     cfg = Config(roots=["docs"])  # WorkflowConfig defaults: enabled=False
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx)
     workflow_types = {"missing_frontmatter", "missing_section", "legacy_unverified"}
     assert not any(i.type in workflow_types for i in issues)
@@ -234,7 +237,7 @@ def test_required_section_present_no_issue(tmp_path: Path):
         roots=["docs"],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     assert not any(i.type == "missing_section" for i in list_issues(idx))
 
 
@@ -251,7 +254,7 @@ def test_missing_section_dead_default_advisory(tmp_path: Path):
         roots=["docs"],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert any(
         i.type == "missing_section" and i.path == "docs/specs/old.md" and i.severity == "advisory"
@@ -273,7 +276,7 @@ def test_missing_section_dead_ignore(tmp_path: Path):
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
         checks=CheckConfig(required_section_dead_status_severity="ignore"),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
 
 
@@ -291,7 +294,7 @@ def test_required_section_exclude_suppresses_archive_docs(tmp_path: Path):
         exclude=[],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
 
 
@@ -333,7 +336,7 @@ def test_required_section_exclude_suppresses_feature_request_issue_subtype(
         ),
         checks=CheckConfig(required_section_live_status_severity="advisory"),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     assert not any(i.type == "missing_section" for i in list_issues(idx, types=["missing_section"]))
 
 
@@ -350,7 +353,7 @@ def test_advisory_dead_missing_section_is_not_blocking(tmp_path: Path):
         roots=["docs"],
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert not has_blocking(issues)
 
@@ -366,7 +369,7 @@ def test_unresolvable_frontmatter_base_emits_advisory_not_missing_frontmatter(tm
             frontmatter_base="nonexistent-branch",
         ),
     )
-    idx = build_index(repo, cfg, repo / "i.db", semantic=False)
+    idx = build_index(repo, cfg, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx)
     # must emit the advisory
     advisory = [i for i in issues if i.type == "workflow_config"]
@@ -393,14 +396,14 @@ def test_conformance_migration_batch_then_error_flip_stays_clean(tmp_path: Path)
         workflow=workflow,
         checks=CheckConfig(required_section_live_status_severity="advisory"),
     )
-    idx = build_index(repo, advisory, repo / "i.db", semantic=False)
+    idx = build_index(repo, advisory, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert [i for i in issues if i.severity == "advisory" and i.target == "Architecture"]
     assert not has_blocking(issues)
 
     # The batch apply: add the missing section stub (the profile's edit shape).
     (repo / "docs/plans/a.md").write_text(nonconforming + "\n## Architecture\nstub\n")
-    idx = build_index(repo, advisory, repo / "i.db", semantic=False)
+    idx = build_index(repo, advisory, repo / "i.db", BuildOptions(semantic=False))
     assert not list_issues(idx, types=["missing_section"])
 
     # The lock-in flip: severity "error" on a conforming corpus emits nothing.
@@ -409,7 +412,7 @@ def test_conformance_migration_batch_then_error_flip_stays_clean(tmp_path: Path)
         workflow=workflow,
         checks=CheckConfig(required_section_live_status_severity="error"),
     )
-    idx = build_index(repo, locked, repo / "i.db", semantic=False)
+    idx = build_index(repo, locked, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert not issues
     assert not has_blocking(issues)
@@ -440,7 +443,7 @@ def test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking(tmp_path: 
         workflow=workflow,
         checks=CheckConfig(required_section_live_status_severity="error"),
     )
-    idx = build_index(repo, locked, repo / "i.db", semantic=False)
+    idx = build_index(repo, locked, repo / "i.db", BuildOptions(semantic=False))
     issues = list_issues(idx, types=["missing_section"])
     assert has_blocking(issues)
     assert {i.path for i in issues if i.severity == "error"} == {"docs/plans/debt.md"}
@@ -454,5 +457,5 @@ def test_conformance_lock_in_carve_outs_keep_partial_debt_nonblocking(tmp_path: 
             required_section_exclude=["docs/plans/debt.md"],
         ),
     )
-    idx = build_index(repo, carved, repo / "i.db", semantic=False)
+    idx = build_index(repo, carved, repo / "i.db", BuildOptions(semantic=False))
     assert not list_issues(idx, types=["missing_section"])

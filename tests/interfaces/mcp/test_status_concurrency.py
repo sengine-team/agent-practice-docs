@@ -6,6 +6,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
 from agent_practice_docs.retrieval.search import SearchOptions
 from tests.conftest import make_git_repo
@@ -104,24 +105,12 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     original_search = server_state.search_docs_with_report
 
     def bind_semantic_build(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        if semantic:
+        options = options or BuildOptions()
+        if options.semantic:
             return lexical_index
-        return original_build_index(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
+        return original_build_index(repo_root, config, db_path, options)
 
     def slow_search(
         index: Index, query: str, options: SearchOptions | None = None
@@ -169,13 +158,7 @@ def test_status_keeps_published_vector_health_during_reindex(
     statuses: list[dict[str, object]] = []
 
     def slow_reindex(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
         con = sqlite3.connect(db_path)
         try:
@@ -189,14 +172,7 @@ def test_status_keeps_published_vector_health_during_reindex(
             con.close()
         partial_vectors_written.set()
         assert finish_reindex.wait(timeout=1.0)
-        return original_build_index(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
+        return original_build_index(repo_root, config, db_path, options or BuildOptions())
 
     def collect_status() -> None:
         statuses.append(tools.status())
@@ -234,7 +210,9 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     _seed_vectors(first_tools.db, 2)
     tools = server_lazy_tools.build_tools(repo)
     (repo / "docs" / "b.md").write_text("# Beta\n\nnew document\n")
-    rebuilt = server_state.build_index(repo, tools.index.config, tools.db, semantic=False)
+    rebuilt = server_state.build_index(
+        repo, tools.index.config, tools.db, BuildOptions(semantic=False)
+    )
     con = sqlite3.connect(tools.db)
     try:
         con.execute("DELETE FROM chunk_meta")
@@ -254,24 +232,11 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     finish_refresh = threading.Event()
 
     def pause_reindex(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
         entered_refresh.set()
         assert finish_refresh.wait(timeout=1.0)
-        return original_build_index(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
+        return original_build_index(repo_root, config, db_path, options or BuildOptions())
 
     monkeypatch.setattr(server_state, "build_index", pause_reindex)
     reindex_thread = threading.Thread(target=tools.reindex)

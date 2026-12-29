@@ -11,7 +11,7 @@ from agent_practice_docs.core.path_safety import (
     validate_destination_path,
     validate_repo_relative_path,
 )
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.index.store.db_baseline import DbBaseline
 from agent_practice_docs.workflows.documents.checks import has_blocking, list_issues
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
@@ -90,7 +90,7 @@ def run_reindex(repo_root: Path, db_path: Path, hooks: RetireHooks) -> None:
         hooks.reindex_fn(repo_root, db_path)
         return
     config = _post_apply_config(hooks.config_loader(repo_root))
-    index = build_index(repo_root, config, db_path, semantic=False)
+    index = build_index(repo_root, config, db_path, BuildOptions(semantic=False))
     _close_backend(index.backend)
 
 
@@ -99,7 +99,7 @@ def run_strict_check(repo_root: Path, db_path: Path, hooks: RetireHooks) -> None
         hooks.strict_check_fn(repo_root)
         return
     config = _post_apply_config(hooks.config_loader(repo_root))
-    index = build_index(repo_root, config, db_path, semantic=False)
+    index = build_index(repo_root, config, db_path, BuildOptions(semantic=False))
     try:
         issues = list_issues(index)
         if has_blocking(issues):

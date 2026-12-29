@@ -10,7 +10,7 @@ from agent_practice_docs.core.path_safety import (
     ensure_agent_practice_docs_dir,
     validate_operations_dir,
 )
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.workflows.documents.checks import list_issues
 from agent_practice_docs.workflows.maintenance.cleanup_models import (
     CleanupApplyError,
@@ -225,4 +225,4 @@ def _reindex_current_files(repo_root: Path, db_path: Path):
     filesystem_cfg = cfg.model_copy(update={"mode": "filesystem"})
     validate_operations_dir(repo_root)
     ensure_agent_practice_docs_dir(repo_root)
-    return build_index(repo_root, filesystem_cfg, db_path, semantic=False)
+    return build_index(repo_root, filesystem_cfg, db_path, BuildOptions(semantic=False))

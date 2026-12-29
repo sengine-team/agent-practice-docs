@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
 from agent_practice_docs.core.config import Config, load_config
-from agent_practice_docs.index.indexer import Index, build_index
+from agent_practice_docs.index.indexer import BuildOptions, Index, build_index
 from agent_practice_docs.index.store.vectors import is_sqlite_connection
 from agent_practice_docs.retrieval.search import SearchOptions, search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
@@ -132,8 +132,7 @@ def _evaluate_mode(
         repo,
         config,
         mode_dir / "index.sqlite",
-        semantic=mode == "hybrid",
-        cache=False,
+        BuildOptions(semantic=mode == "hybrid", cache=False),
     )
     build_seconds = time.perf_counter() - started
     query_results: list[QueryResult] = []

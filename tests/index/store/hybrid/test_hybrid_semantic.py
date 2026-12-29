@@ -83,7 +83,10 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
         pytest.skip("AF_UNIX sockets are unavailable")
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.indexer import (
+        BuildOptions,
+        build_index,
+    )
 
     socket_dir = make_short_af_unix_directory()
     request.addfinalizer(lambda: shutil.rmtree(socket_dir, ignore_errors=True))
@@ -150,7 +153,7 @@ def test_hybrid_index_keeps_all_vectors_across_batched_daemon_requests(
                 repo,
                 Config(roots=["docs"], mode="filesystem"),
                 tmp_path / "index.db",
-                semantic=True,
+                BuildOptions(semantic=True),
             )
         finally:
             stopped.set()

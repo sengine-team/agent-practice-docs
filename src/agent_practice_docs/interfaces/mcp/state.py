@@ -13,7 +13,7 @@ from agent_practice_docs.index.export import (
     graph_payload,
     graph_text_payload,
 )
-from agent_practice_docs.index.indexer import Index, build_index, current_mtimes
+from agent_practice_docs.index.indexer import BuildOptions, Index, build_index, current_mtimes
 from agent_practice_docs.index.store.backend import RetrievalReport, SqliteFtsBackend
 from agent_practice_docs.interfaces.mcp.document_check import check_documents
 from agent_practice_docs.interfaces.mcp.document_neighbors import (
@@ -58,8 +58,8 @@ def build_repository_index(
 ) -> Index:
     """Index *repo*; *app_root* is the application a sidecar documents, else ``None``."""
     if app_root is None:
-        return build_index(repo, config, db, semantic=semantic)
-    return build_index(repo, config, db, semantic=semantic, app_root=app_root)
+        return build_index(repo, config, db, BuildOptions(semantic=semantic))
+    return build_index(repo, config, db, BuildOptions(semantic=semantic, app_root=app_root))
 
 
 @dataclass

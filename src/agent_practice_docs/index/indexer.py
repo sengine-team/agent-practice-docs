@@ -99,6 +99,9 @@ class BuildOptions:
     app_root: Path | None = None
 
 
+_DEFAULT_OPTIONS = BuildOptions()
+
+
 def _discover(repo_root: Path, config: Config, mode: str) -> list[str]:
     found = discover_docs(
         repo_root, config.doc_scope(), mode, include_untracked=config.index_untracked
@@ -132,17 +135,8 @@ def _graph_edges(
 
 
 def build_index(
-    repo_root: Path,
-    config: Config,
-    db_path: Path,
-    *,
-    semantic: bool = True,
-    build_vectors: bool = True,
-    reference_edges: bool = True,
-    cache: bool = False,
-    app_root: Path | None = None,
+    repo_root: Path, config: Config, db_path: Path, options: BuildOptions = _DEFAULT_OPTIONS
 ) -> Index:
-    options = BuildOptions(semantic, build_vectors, reference_edges, cache, app_root)
     check_search_budget()
     resolved_docs = repo_root.resolve()
     app_root = options.app_root

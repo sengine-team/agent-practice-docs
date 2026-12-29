@@ -6,7 +6,10 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -247,7 +250,7 @@ def test_reference_edges_false_omits_non_md_edges(tmp_path: Path) -> None:
             "src/x.py": "# Doc: docs/a.md\nx = 1\n",
         },
     )
-    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", BuildOptions(reference_edges=False))
 
     # No edge whose src is the code file
     code_edges = [e for e in idx.graph.edges if e.src == "src/x.py"]
@@ -264,7 +267,7 @@ def test_reference_edges_false_preserves_markdown_link_edges(tmp_path: Path) -> 
             "src/x.py": "# Doc: docs/a.md\nx = 1\n",
         },
     )
-    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", BuildOptions(reference_edges=False))
 
     md_edges = [
         e
@@ -284,7 +287,7 @@ def test_reference_edges_false_code_only_doc_is_orphan(tmp_path: Path) -> None:
             "src/x.py": "# Doc: docs/a.md\nx = 1\n",
         },
     )
-    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", reference_edges=False)
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", BuildOptions(reference_edges=False))
 
     orphans = idx.graph.orphans(exempt=set())
     assert "docs/a.md" in orphans, f"Expected docs/a.md to be an orphan; orphans={orphans}"
@@ -294,8 +297,12 @@ def test_reference_edges_recorded_on_index(tmp_path: Path) -> None:
     """Index.reference_edges records the value passed to build_index."""
     make_git_repo(tmp_path, {"docs/a.md": "# A\n"})
 
-    idx_false = build_index(tmp_path, Config(), tmp_path / "false.db", reference_edges=False)
-    idx_true = build_index(tmp_path, Config(), tmp_path / "true.db", reference_edges=True)
+    idx_false = build_index(
+        tmp_path, Config(), tmp_path / "false.db", BuildOptions(reference_edges=False)
+    )
+    idx_true = build_index(
+        tmp_path, Config(), tmp_path / "true.db", BuildOptions(reference_edges=True)
+    )
 
     assert idx_false.reference_edges is False
     assert idx_true.reference_edges is True

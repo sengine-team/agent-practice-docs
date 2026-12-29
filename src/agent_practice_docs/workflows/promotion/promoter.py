@@ -8,7 +8,7 @@ from dataclasses import asdict, replace
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.memory.state import profile_write_lock
 from agent_practice_docs.workflows.documents.checks import list_issues
 from agent_practice_docs.workflows.promotion.models import (
@@ -174,7 +174,9 @@ class MemoryPromotionService:
         """Refresh the governed document FTS table without touching memory state."""
         config = load_config(self.repo)
         database = self.repo / ".agent-practice-docs" / "index.db"
-        return build_index(self.repo, config, database, semantic=False, reference_edges=True)
+        return build_index(
+            self.repo, config, database, BuildOptions(semantic=False, reference_edges=True)
+        )
 
     def _insert_receipt(self, plan: PromotionPlan, check_result: str) -> PromotionReceipt:
         receipt = PromotionReceipt(

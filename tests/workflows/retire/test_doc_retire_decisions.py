@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from agent_practice_docs.workflows.retire import (
     RetentionAction,
@@ -119,7 +119,10 @@ def test_two_retirements_have_unique_retrievable_decision_sections(tmp_path: Pat
     assert any(operation.action == "append_decision" for operation in result.manifest.operations)
 
     index = build_index(
-        repo, load_config(repo), repo / ".agent-practice-docs" / "index.db", semantic=False
+        repo,
+        load_config(repo),
+        repo / ".agent-practice-docs" / "index.db",
+        BuildOptions(semantic=False),
     )
     for path in ("docs/one/legacy.md", "docs/two/legacy.md"):
         heading = f"{date.today().isoformat()} Retired: {path}"

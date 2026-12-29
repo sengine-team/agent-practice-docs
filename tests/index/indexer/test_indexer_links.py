@@ -8,7 +8,10 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import EdgeKind
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import (
+    BuildOptions,
+    build_index,
+)
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import make_git_repo
 
@@ -191,7 +194,9 @@ def test_markdown_link_destination_decodes_once(
             f"docs/{filename}": "# Target\n\n## Section\n",
         },
     )
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (edge,) = idx.graph.neighbors(
         "docs/source.md", edge_kinds=[EdgeKind.refers_to], direction="out"
     )
@@ -201,7 +206,9 @@ def test_markdown_link_destination_decodes_once(
 
 def test_dangling_markdown_link_reports_decoded_path(tmp_path: Path) -> None:
     make_git_repo(tmp_path, {"docs/source.md": "# Source\n\n[x](<Growth checks/a.md>)\n"})
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (issue,) = list_issues(idx, types=["dangling"])
     assert issue.target == "docs/Growth checks/a.md"
     assert issue.raw_target == "Growth%20checks/a.md"
@@ -214,7 +221,9 @@ def test_body_link_to_local_absolute_or_repo_root_target(tmp_path: Path, destina
         tmp_path,
         {"docs/a.md": f"# A\n\n[x](<{href}>)\n", "docs/x.md": "# X\n\n## Section\n"},
     )
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
     assert edge.dst == "docs/x.md"
     assert edge.resolved is True
@@ -229,7 +238,9 @@ def test_body_link_to_existing_directory(tmp_path: Path, suffix: str) -> None:
             "docs/baseline-data/sample.txt": "sample\n",
         },
     )
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.refers_to], direction="out")
     assert edge.dst == "docs/baseline-data"
     assert edge.resolved is (suffix == "")
@@ -237,7 +248,9 @@ def test_body_link_to_existing_directory(tmp_path: Path, suffix: str) -> None:
 
 def test_missing_repo_root_relative_link_is_still_dangling(tmp_path: Path) -> None:
     make_git_repo(tmp_path, {"docs/a.md": "# A\n\n[x](/docs/missing.md)\n"})
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (issue,) = list_issues(idx, types=["dangling"])
     assert issue.target == "docs/missing.md"
 
@@ -247,7 +260,7 @@ def test_absolute_markdown_links_skip_missing_external_paths(tmp_path: Path) -> 
     repo.mkdir()
     (repo / ".nobackup").touch()
     make_git_repo(repo, {"docs/a.md": f"# A\n\n[x](<{tmp_path / 'missing.md'}>)\n"})
-    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", semantic=False)
+    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", BuildOptions(semantic=False))
     assert idx.graph.neighbors("docs/a.md", direction="out") == []
 
 
@@ -259,7 +272,7 @@ def test_markdown_link_to_directory_symlink_outside_repo_is_dangling(tmp_path: P
     outside.mkdir()
     make_git_repo(repo, {"docs/a.md": "# A\n\n[x](data)\n"})
     (repo / "docs/data").symlink_to(outside, target_is_directory=True)
-    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", semantic=False)
+    idx = build_index(repo, Config(roots=["docs"]), repo / "idx.db", BuildOptions(semantic=False))
     (issue,) = list_issues(idx, types=["dangling"])
     assert issue.target == "docs/data"
 
@@ -272,7 +285,9 @@ def test_agent_index_markdown_link_with_spaces_resolves_typed_edge(tmp_path: Pat
             "docs/Growth checks/a.md": "# Target\n",
         },
     )
-    idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        tmp_path, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
     (edge,) = idx.graph.neighbors("docs/a.md", edge_kinds=[EdgeKind.supersedes], direction="out")
     assert edge.dst == "docs/Growth checks/a.md"
     assert edge.resolved is True
@@ -295,7 +310,7 @@ def test_link_resolution_uses_rendered_slugs_and_checks_self_links(
         },
     )
     cfg = Config(roots=["docs"])
-    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", cache=cache)
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", BuildOptions(cache=cache))
     out = idx.graph.neighbors("docs/guide.md", edge_kinds=[EdgeKind.refers_to], direction="out")
     assert [(edge.dst, edge.anchor, edge.resolved) for edge in out] == [
         ("docs/guide.md", "guide", True),

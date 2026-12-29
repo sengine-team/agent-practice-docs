@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, TypeGuard
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.core.type_defs import JsonObject, JsonValue, is_json_object, is_json_value
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.index.store.vectors import is_sqlite_connection, normalized_weighted_fusion
 from scripts.benchmarks.retrieval.receipts import read_json_object
 
@@ -132,7 +132,7 @@ def lifecycle_reasons_from_control(control: Mapping[str, object]) -> dict[str, s
 def frozen_lifecycle_reasons(repo: Path) -> dict[str, str | None]:
     """Derive the current public lifecycle reason for every frozen corpus path."""
     config = load_config(repo)
-    index = build_index(repo, config, Path(":memory:"), semantic=False, cache=False)
+    index = build_index(repo, config, Path(":memory:"), BuildOptions(semantic=False, cache=False))
     try:
         reasons: dict[str, str | None] = {}
         deprioritize = set(config.deprioritize)

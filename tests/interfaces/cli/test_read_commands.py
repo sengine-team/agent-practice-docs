@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.cli import app, common
 from agent_practice_docs.retrieval.payload import DocBodyRequest
 from agent_practice_docs.retrieval.search import SearchOptions
@@ -23,7 +24,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from agent_practice_docs.core.config import Config
-    from agent_practice_docs.index.indexer import Index
+    from agent_practice_docs.index.indexer import (
+        Index,
+    )
 
 _PARITY_FILES = {
     "docs/a.md": (
@@ -276,25 +279,11 @@ def test_read_only_graph_commands_do_not_request_semantic_index(
     original = common.build_index
 
     def wrapped(
-        repo_root: Path,
-        config: Config,
-        db_path: Path,
-        *,
-        semantic: bool = True,
-        build_vectors: bool = True,
-        reference_edges: bool = True,
-        cache: bool = False,
+        repo_root: Path, config: Config, db_path: Path, options: BuildOptions | None = None
     ) -> Index:
-        calls.append(semantic)
-        return original(
-            repo_root,
-            config,
-            db_path,
-            semantic=semantic,
-            build_vectors=build_vectors,
-            reference_edges=reference_edges,
-            cache=cache,
-        )
+        options = options or BuildOptions()
+        calls.append(options.semantic)
+        return original(repo_root, config, db_path, options)
 
     monkeypatch.setattr(common, "build_index", wrapped)
 
@@ -406,7 +395,7 @@ def test_reindex_health_reports_pre_reindex_missing_and_final_current_disk(
     )
     db_path = tmp_path / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
+    idx = build_index(tmp_path, load_config(tmp_path), db_path, BuildOptions(semantic=False))
     assert isinstance(idx.backend, SqliteFtsBackend)
     idx.backend.con.close()
     (tmp_path / "docs/deleted.md").unlink()
@@ -441,7 +430,7 @@ def test_index_health_json_reports_filtered_findings(tmp_path: Path) -> None:
     )
     db_path = tmp_path / ".agent-practice-docs" / "index.db"
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    idx = build_index(tmp_path, load_config(tmp_path), db_path, semantic=False)
+    idx = build_index(tmp_path, load_config(tmp_path), db_path, BuildOptions(semantic=False))
     assert isinstance(idx.backend, SqliteFtsBackend)
     idx.backend.con.close()
     (tmp_path / "docs/deleted.md").unlink()

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import CheckConfig, Config, WorkflowConfig
 from agent_practice_docs.core.issues import make_issue_id
-from agent_practice_docs.index.indexer import build_index
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.interfaces.mcp.document_check import CheckRequest
 from agent_practice_docs.workflows.documents.checks import (
     Issue,
@@ -341,7 +341,8 @@ def test_advisory_missing_section_is_not_blocking(tmp_path: Path) -> None:
         workflow=WorkflowConfig(enabled=True, required_sections={"spec": ["Adversarial Review"]}),
     )
     issues = list_issues(
-        build_index(repo, cfg, tmp_path / "idx.db", semantic=False), types=["missing_section"]
+        build_index(repo, cfg, tmp_path / "idx.db", BuildOptions(semantic=False)),
+        types=["missing_section"],
     )
     assert issues
     assert issues[0].severity == "advisory"
@@ -357,7 +358,9 @@ def test_orphan_exemptions_suppress_context_noise(tmp_path: Path) -> None:
             "docs/specs/a.md": "# Spec\n",
         },
     )
-    idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db", semantic=False)
+    idx = build_index(
+        repo, Config(roots=["docs"]), tmp_path / "idx.db", BuildOptions(semantic=False)
+    )
 
     issues = list_issues(idx, types=["orphan"])
     orphan_paths = {issue.path for issue in issues}

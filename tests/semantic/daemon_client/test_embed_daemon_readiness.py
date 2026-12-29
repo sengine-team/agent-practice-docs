@@ -100,7 +100,10 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     """A slow first load must WAIT on the daemon's one shared model, not fall to lexical."""
 
     from agent_practice_docs.core.config import load_config
-    from agent_practice_docs.index.indexer import build_index
+    from agent_practice_docs.index.indexer import (
+        BuildOptions,
+        build_index,
+    )
     from agent_practice_docs.index.store.hybrid import HybridBackend
     from agent_practice_docs.semantic.daemon_client import control
     from agent_practice_docs.semantic.embedding import embed
@@ -123,7 +126,7 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
         db.parent.mkdir(exist_ok=True)
 
         try:
-            idx = build_index(repo, cfg, db, semantic=True)
+            idx = build_index(repo, cfg, db, BuildOptions(semantic=True))
             assert isinstance(idx.backend, HybridBackend), (
                 "semantic build must wait for the daemon's shared model and produce HybridBackend"
             )
