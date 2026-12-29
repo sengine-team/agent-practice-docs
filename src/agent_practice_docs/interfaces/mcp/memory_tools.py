@@ -3,11 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.interfaces.mcp.helpers import (
-    McpObject,
-    as_mcp_object,
-    memory_repo_path,
-)
+from agent_practice_docs.interfaces.mcp.repo_paths import memory_repo_path
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, as_mcp_object
 
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP

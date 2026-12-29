@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_list, json_object
 from tests.interfaces.mcp.server_support import (
@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.indexer import Index
+    from agent_practice_docs.retrieval.search import SearchOptions
 
 
 def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_results(
@@ -33,7 +34,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as server
-    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.search_deadline as server_helpers
     import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
@@ -108,15 +109,9 @@ def test_cancelled_search_releases_repository_admission(
     def controlled_find_docs(
         self: server_state.Tools,
         query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
+        options: SearchOptions | None = None,
     ) -> dict[str, object]:
-        del self, query, limit, kinds, levels, statuses, audiences, view, max_snippet_chars
+        del self, query, options
         nonlocal calls
         calls += 1
         if calls == 1:
@@ -157,7 +152,7 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     import time
 
     import agent_practice_docs.interfaces.mcp as server
-    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.search_deadline as server_helpers
     import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
@@ -168,15 +163,9 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     def uncooperative_find_docs(
         self: server_state.Tools,
         query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
+        options: SearchOptions | None = None,
     ) -> dict[str, object]:
-        del self, query, limit, kinds, levels, statuses, audiences, view, max_snippet_chars
+        del self, query, options
         nonlocal calls
         calls += 1
         time.sleep(0.2)
@@ -214,7 +203,7 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as server
-    import agent_practice_docs.interfaces.mcp.helpers as server_helpers
+    import agent_practice_docs.interfaces.mcp.search_deadline as server_helpers
     import agent_practice_docs.interfaces.mcp.state as server_state
     from agent_practice_docs.core.search_budget import sleep as sleep_search_budget
 
@@ -226,15 +215,9 @@ def test_same_mcp_instance_recovers_after_deadline_fallback(
     def slow_then_healthy_find_docs(
         self: server_state.Tools,
         query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
+        options: SearchOptions | None = None,
     ) -> dict[str, object]:
-        del self, query, limit, kinds, levels, statuses, audiences, view, max_snippet_chars
+        del self, query, options
         nonlocal calls
         calls += 1
         if calls == 1:

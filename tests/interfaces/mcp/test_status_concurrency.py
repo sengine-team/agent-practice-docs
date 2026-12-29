@@ -6,6 +6,8 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
+from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
+from agent_practice_docs.retrieval.search import SearchOptions
 from tests.conftest import make_git_repo
 from tests.interfaces.mcp.server_support import (
     mcp_object as _mcp_object,
@@ -25,8 +27,8 @@ if TYPE_CHECKING:
     from agent_practice_docs.core.config import Config
     from agent_practice_docs.index.indexer import Index
     from agent_practice_docs.index.store.backend import RetrievalReport
-    from agent_practice_docs.interfaces.mcp.helpers import McpObject
     from agent_practice_docs.interfaces.mcp.state import Tools
+    from agent_practice_docs.interfaces.mcp.tool_contract import McpObject
     from agent_practice_docs.retrieval.search import SearchHit, SearchOptions
 
 
@@ -48,25 +50,13 @@ def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
     def slow_find_docs(
         self: Tools,
         query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
+        options: SearchOptions | None = None,
     ) -> McpObject:
         time.sleep(0.2)
         return original_find_docs(
             self,
             query,
-            limit,
-            kinds=kinds,
-            levels=levels,
-            statuses=statuses,
-            audiences=audiences,
-            view=view,
-            max_snippet_chars=max_snippet_chars,
+            options,
         )
 
     monkeypatch.setattr(Tools, "find_docs", slow_find_docs)
@@ -109,7 +99,7 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     mcp = server.build_server(repo)
     asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     entered = threading.Event()
-    lexical_index = server_state.build_tools(repo).index
+    lexical_index = server_lazy_tools.build_tools(repo).index
     original_build_index = server_state.build_index
     original_search = server_state.search_docs_with_report
 
@@ -169,9 +159,9 @@ def test_status_keeps_published_vector_health_during_reindex(
     import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
-    initial_tools = server_state.build_tools(repo)
+    initial_tools = server_lazy_tools.build_tools(repo)
     _seed_vectors(initial_tools.db, 2)
-    tools = server_state.build_tools(repo)
+    tools = server_lazy_tools.build_tools(repo)
     original_build_index = server_state.build_index
     partial_vectors_written = threading.Event()
     finish_reindex = threading.Event()
@@ -240,9 +230,9 @@ def test_status_snapshot_is_not_torn_after_index_assignment(
     import agent_practice_docs.interfaces.mcp.state as server_state
 
     repo = _repo(tmp_path)
-    first_tools = server_state.build_tools(repo)
+    first_tools = server_lazy_tools.build_tools(repo)
     _seed_vectors(first_tools.db, 2)
-    tools = server_state.build_tools(repo)
+    tools = server_lazy_tools.build_tools(repo)
     (repo / "docs" / "b.md").write_text("# Beta\n\nnew document\n")
     rebuilt = server_state.build_index(repo, tools.index.config, tools.db, semantic=False)
     con = sqlite3.connect(tools.db)
@@ -307,7 +297,7 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
-    original_build_tools = server_state.build_tools
+    original_build_tools = server_lazy_tools.build_tools
     initialization_started = threading.Event()
     finish_initialization = threading.Event()
 
@@ -316,7 +306,7 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
         assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
-    monkeypatch.setattr(server_state, "build_tools", slow_build_tools)
+    monkeypatch.setattr(server_lazy_tools, "build_tools", slow_build_tools)
 
     async def search_then_status() -> tuple[object, float]:
         search = asyncio.create_task(
@@ -358,7 +348,7 @@ def test_cold_initialization_is_scoped_to_its_repository(
     repo_a = make_git_repo(repo_a_path, {"docs/a.md": "# Alpha\n\nalpha\n"})
     repo_b = make_git_repo(repo_b_path, {"docs/b.md": "# Beta\n\nbeta\n"})
     mcp = server.build_server(repo_a)
-    original_build_tools = server_state.build_tools
+    original_build_tools = server_lazy_tools.build_tools
     initialization_started = threading.Event()
     finish_initialization = threading.Event()
 
@@ -368,7 +358,7 @@ def test_cold_initialization_is_scoped_to_its_repository(
             assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
-    monkeypatch.setattr(server_state, "build_tools", slow_repo_a_build)
+    monkeypatch.setattr(server_lazy_tools, "build_tools", slow_repo_a_build)
 
     async def initialize_a_and_check_b() -> tuple[object, object]:
         search_a = asyncio.create_task(

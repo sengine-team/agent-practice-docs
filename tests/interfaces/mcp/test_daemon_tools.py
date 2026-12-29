@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
 import sys
 import unittest.mock as mock
 from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp import build_server
+from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 from tests.conftest import json_object
@@ -23,12 +26,17 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+def _call(repo: Path, tool: str, **arguments: object) -> dict[str, object]:
+    """Call a registered MCP tool on *repo*."""
+    return _mcp_object(asyncio.run(build_server(repo).call_tool(tool, arguments)))
+
+
 def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.semantic.daemon_client import control
 
-    tools = build_tools(_repo(tmp_path))
+    repo = _repo(tmp_path)
     calls: list[str] = []
 
     def fake_status() -> dict[str, object]:
@@ -47,9 +55,11 @@ def test_mcp_daemon_lifecycle_tools_delegate_without_repo_index(
     monkeypatch.setattr(control, "stop_daemon", fake_stop)
     monkeypatch.setattr(control, "kill_daemon", fake_kill)
 
-    assert tools.agent_practice_docs_semantic_daemon_status() == {"running": False}
-    assert tools.agent_practice_docs_semantic_daemon_stop() == {"ok": True, "stopped": True}
-    assert tools.agent_practice_docs_semantic_daemon_kill(force=True)["signal"] == "SIGKILL"
+    assert _call(repo, "agent_practice_docs_semantic_daemon_status") == {"running": False}
+    assert _call(repo, "agent_practice_docs_semantic_daemon_stop") == {"ok": True, "stopped": True}
+    assert (
+        _call(repo, "agent_practice_docs_semantic_daemon_kill", force=True)["signal"] == "SIGKILL"
+    )
     assert calls == ["status", "stop", "kill:True"]
 
 
@@ -59,7 +69,6 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
     from agent_practice_docs.semantic.daemon_client import control
 
     calls: list[str] = []
@@ -80,7 +89,7 @@ def test_mcp_daemon_lifecycle_registered_tools_do_not_build_repo_index(
     monkeypatch.setattr(control, "stop_daemon", fake_stop)
     monkeypatch.setattr(control, "kill_daemon", fake_kill)
     monkeypatch.setattr(
-        _srv_state, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
+        server_lazy_tools, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
     )
 
     mcp = _srv.build_server(_repo(tmp_path))
@@ -103,7 +112,7 @@ def test_mcp_daemon_ensure_returns_status_dict(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
-    tools = build_tools(_repo(tmp_path))
+    repo = _repo(tmp_path)
     calls: list[float] = []
 
     def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
@@ -119,7 +128,7 @@ def test_mcp_daemon_ensure_returns_status_dict(
 
     monkeypatch.setattr(readiness, "ensure_ready", fake_ensure_ready, raising=False)
 
-    payload = tools.agent_practice_docs_semantic_daemon_ensure()
+    payload = _call(repo, "agent_practice_docs_semantic_daemon_ensure")
     assert payload["state"] == "ready"
     assert payload["resident"] is True
     assert calls == [300.0]
@@ -131,7 +140,6 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     calls: list[float] = []
 
@@ -141,7 +149,7 @@ def test_mcp_daemon_ensure_registered_tool_returns_status(
 
     monkeypatch.setattr(readiness, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(
-        _srv_state, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
+        server_lazy_tools, "build_tools", mock.Mock(side_effect=AssertionError("no index"))
     )
 
     mcp = _srv.build_server(_repo(tmp_path))
@@ -158,7 +166,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
 ) -> None:
     """A ready-but-unable-to-embed daemon reports the probe failure without downgrading state."""
 
-    tools = build_tools(_repo(tmp_path))
+    repo = _repo(tmp_path)
 
     def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
         return {
@@ -176,7 +184,7 @@ def test_daemon_ensure_probes_when_ready_and_preserves_state_on_probe_failure(
     monkeypatch.setattr(readiness, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(readiness, "probe_embedding", fake_probe_embedding, raising=False)
 
-    payload = tools.agent_practice_docs_semantic_daemon_ensure()
+    payload = _call(repo, "agent_practice_docs_semantic_daemon_ensure")
 
     assert payload["state"] == "ready"
     probe = json_object(payload["probe"])
@@ -188,7 +196,7 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
 
-    tools = build_tools(_repo(tmp_path))
+    repo = _repo(tmp_path)
 
     def fake_ensure_ready(timeout_sec: float, *, spawn: object = None) -> dict[str, object]:
         return {"state": "unavailable", "resident": False, "error": "no socket"}
@@ -199,7 +207,7 @@ def test_daemon_ensure_probe_is_null_when_not_ready(
     monkeypatch.setattr(readiness, "ensure_ready", fake_ensure_ready, raising=False)
     monkeypatch.setattr(readiness, "probe_embedding", forbidden_probe, raising=False)
 
-    payload = tools.agent_practice_docs_semantic_daemon_ensure()
+    payload = _call(repo, "agent_practice_docs_semantic_daemon_ensure")
 
     assert payload["state"] == "unavailable"
     assert payload["probe"] is None

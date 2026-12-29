@@ -13,8 +13,6 @@ from agent_practice_docs.interfaces.cli.common import (
     build_lexical_index,
     close_backend,
     default_db,
-    echo_json,
-    echo_lines,
     markdown_state_report,
     markdown_state_text,
     preflight_workspace,
@@ -22,6 +20,7 @@ from agent_practice_docs.interfaces.cli.common import (
     resolve_cli_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import ExitOnError, confirm_or_fail, fail
+from agent_practice_docs.interfaces.cli.output import echo_json, echo_lines
 from agent_practice_docs.semantic import daemon_names
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupApplyError,

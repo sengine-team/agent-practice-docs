@@ -6,11 +6,13 @@ import threading
 import time
 import unittest.mock as mock
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
+from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import make_git_repo
 from tests.interfaces.mcp.server_support import (
@@ -19,6 +21,9 @@ from tests.interfaces.mcp.server_support import (
 from tests.interfaces.mcp.server_support import (
     mcp_repo as _repo,
 )
+
+if TYPE_CHECKING:
+    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
 CANONICAL_MCP_TOOLS = {
     "agent_practice_docs_memory_status",
@@ -125,7 +130,6 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo_root = tmp_path / "repo"
     repo_root.mkdir()
@@ -133,16 +137,16 @@ def test_mcp_repo_cache_canonicalizes_equivalent_absolute_paths(
     host = tmp_path / "host"
     host.mkdir()
     equivalent = repo / ".." / repo.name
-    lazy = _srv_state.LazyTools(host)
+    lazy = server_lazy_tools.LazyTools(host)
     build_count: dict[str, int] = {"n": 0}
-    original_build_tools = _srv_state.build_tools
+    original_build_tools = server_lazy_tools.build_tools
 
     def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
         return original_build_tools(repo_path)
 
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_REPO", raising=False)
-    with mock.patch.object(_srv_state, "build_tools", counting_build_tools):
+    with mock.patch.object(server_lazy_tools, "build_tools", counting_build_tools):
         first = lazy.get(repo)
         second = lazy.get(equivalent)
 
@@ -195,10 +199,9 @@ def test_build_server_lists_tools_without_building_index(tmp_path: Path) -> None
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     with mock.patch.object(
-        _srv_state, "build_tools", side_effect=AssertionError("eager index build")
+        server_lazy_tools, "build_tools", side_effect=AssertionError("eager index build")
     ):
         mcp = _srv.build_server(_repo(tmp_path))
         names = {t.name for t in asyncio.run(mcp.list_tools())}
@@ -210,10 +213,9 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
-    original_build_tools = _srv_state.build_tools
+    original_build_tools = server_lazy_tools.build_tools
     build_count: dict[str, int] = {"n": 0}
 
     def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
@@ -222,7 +224,7 @@ def test_build_server_initializes_tools_once_on_first_call(tmp_path: Path) -> No
 
     with (
         mock.patch.object(embed, "ensure_loaded", return_value=False),
-        mock.patch.object(_srv_state, "build_tools", counting_build_tools),
+        mock.patch.object(server_lazy_tools, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
         assert build_count["n"] == 0
@@ -237,10 +239,9 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _repo(tmp_path)
-    original_build_tools = _srv_state.build_tools
+    original_build_tools = server_lazy_tools.build_tools
     build_count: dict[str, int] = {"n": 0}
     barrier = threading.Barrier(8)
     errors: list[BaseException] = []
@@ -252,7 +253,7 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
 
     with (
         mock.patch.object(embed, "ensure_loaded", return_value=False),
-        mock.patch.object(_srv_state, "build_tools", counting_build_tools),
+        mock.patch.object(server_lazy_tools, "build_tools", counting_build_tools),
     ):
         mcp = _srv.build_server(repo)
 

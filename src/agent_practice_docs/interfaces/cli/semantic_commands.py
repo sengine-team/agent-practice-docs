@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 import typer
 
 from agent_practice_docs.core.type_defs import is_json_object, is_list
-from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines
+from agent_practice_docs.interfaces.cli.output import echo_json, echo_lines
 from agent_practice_docs.semantic.daemon_client import daemon_state, readiness, startup
 
 if TYPE_CHECKING:

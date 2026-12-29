@@ -65,7 +65,7 @@ def test_status_does_not_load_embedder_for_lexical_backend(tmp_path: Path) -> No
         """
         import sys
         from pathlib import Path
-        from agent_practice_docs.interfaces.mcp.state import build_tools
+        from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
         repo = Path(sys.argv[1])
         tools = build_tools(repo)
@@ -197,7 +197,7 @@ def test_semantic_reindex_pinned_disabled_does_not_import_torch(tmp_path: Path) 
         """
         import sys
         from pathlib import Path
-        from agent_practice_docs.interfaces.mcp.state import build_tools
+        from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
         tools = build_tools(Path(sys.argv[1]))
         tools.reindex(semantic=True)

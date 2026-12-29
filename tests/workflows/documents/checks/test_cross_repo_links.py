@@ -6,7 +6,8 @@ import pytest
 
 from agent_practice_docs.core.parse import parse_markdown
 from agent_practice_docs.index.store.backend import SqliteFtsBackend
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
+from agent_practice_docs.retrieval.payload import DocBodyRequest
 from agent_practice_docs.workflows.documents.checks import list_issues
 from tests.conftest import json_string, make_git_repo
 
@@ -52,9 +53,9 @@ def test_sibling_links_preserve_repo_boundary_and_explicit_navigation(
         assert len(dangling) == (1 if target_kind == "relative" else 0)
         assert set(first_tools.index.graph.nodes) == {"docs/guide.md"}
         with pytest.raises(ValueError, match="escapes configured roots"):
-            first_tools.get_doc("../repo b/docs/guide.md", include_body=True)
+            first_tools.get_doc("../repo b/docs/guide.md", DocBodyRequest(include_body=True))
         destination = second_tools.get_doc(
-            "docs/guide.md", body_mode="section", heading="Destination"
+            "docs/guide.md", DocBodyRequest(body_mode="section", heading="Destination")
         )
         assert "Invented sibling answer." in json_string(destination["body"])
     finally:

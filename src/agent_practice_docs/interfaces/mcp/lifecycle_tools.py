@@ -4,12 +4,9 @@ from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.interfaces.mcp.helpers import (
-    McpObject,
-    as_mcp_object,
-    markdown_state_preflight_payload,
-    repo_parts,
-)
+from agent_practice_docs.interfaces.mcp.markdown_state import markdown_state_preflight_payload
+from agent_practice_docs.interfaces.mcp.repo_paths import repo_parts
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, as_mcp_object
 from agent_practice_docs.workflows.documents.migrate import build_migration_plan
 from agent_practice_docs.workflows.maintenance.cleanup import (
     CleanupReview,

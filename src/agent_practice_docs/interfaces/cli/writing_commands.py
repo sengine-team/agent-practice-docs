@@ -9,8 +9,9 @@ import typer
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.index.gitdiff import base_resolves, touched_md
-from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines, resolve_repo
+from agent_practice_docs.interfaces.cli.common import resolve_repo
 from agent_practice_docs.interfaces.cli.errors import fail
+from agent_practice_docs.interfaces.cli.output import echo_json, echo_lines
 from agent_practice_docs.interfaces.cli.writing_paths import (
     LinkSources,
     writing_link_sources,

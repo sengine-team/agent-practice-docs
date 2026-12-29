@@ -7,11 +7,8 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_base,
     validate_repo_relative_path,
 )
-from agent_practice_docs.interfaces.mcp.helpers import (
-    MarkdownStateMcpError,
-    McpObject,
-    run_index_tool_in_thread,
-)
+from agent_practice_docs.interfaces.mcp.markdown_state import MarkdownStateMcpError
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, run_index_tool_in_thread
 from agent_practice_docs.workflows.documents import handoff
 
 if TYPE_CHECKING:

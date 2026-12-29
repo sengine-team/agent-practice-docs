@@ -11,11 +11,7 @@ from agent_practice_docs.core.path_safety import (
     validate_source_path,
 )
 from agent_practice_docs.core.repo import RepoResolutionError, resolve_repo
-from agent_practice_docs.interfaces.mcp.helpers import (
-    McpObject,
-    WritingScope,
-    as_mcp_object,
-)
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, WritingScope, as_mcp_object
 from agent_practice_docs.writing.check.payload import (
     active_region_kinds,
     communication_standard_payload,

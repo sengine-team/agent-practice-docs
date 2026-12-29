@@ -17,15 +17,17 @@ from agent_practice_docs.interfaces.mcp import (
     handoff_tools,
     lifecycle_tools,
     memory_tools,
+    search_tool,
     writing_tools,
 )
-from agent_practice_docs.interfaces.mcp.state import LazyTools
+from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
 
 
 def build_server(repo: Path, *, sidecar: Path | None = None) -> FastMCP:
     mcp = FastMCP("agent-practice-docs")
     lazy_tools = LazyTools(repo, sidecar=sidecar)
     memory_tools.register(mcp, lazy_tools)
+    search_tool.register(mcp, lazy_tools)
     document_tools.register(mcp, lazy_tools)
     lifecycle_tools.register(mcp, lazy_tools)
     daemon_tools.register(mcp, lazy_tools)

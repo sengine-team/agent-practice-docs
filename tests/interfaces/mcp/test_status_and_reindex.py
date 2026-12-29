@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 from typer.testing import CliRunner
 
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_object, make_git_repo
 from tests.interfaces.mcp.server_support import (

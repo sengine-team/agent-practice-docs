@@ -9,7 +9,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from agent_practice_docs.index.md_state import MarkdownStateInspectionError
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
+from agent_practice_docs.interfaces.mcp.document_check import CheckRequest
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 from tests.conftest import json_list, json_object, make_git_repo
 from tests.interfaces.mcp.server_support import (
     mcp_object as _mcp_object,
@@ -68,7 +70,7 @@ def test_direct_tools_tracked_missing_markdown_returns_structured_error(
     tools = _healthy_then_missing_tools(tmp_path)
 
     if method_name == "check":
-        payload = tools.check()
+        payload = tools.check(CheckRequest())
     elif method_name == "status":
         payload = tools.status()
     else:
@@ -119,11 +121,10 @@ def test_broken_before_tool_construction_returns_structured_error(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
-    monkeypatch.setattr(_srv_state, "build_tools", build_tools_mock)
+    monkeypatch.setattr(server_lazy_tools, "build_tools", build_tools_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(asyncio.run(mcp.call_tool(tool_name, {"repo": str(repo)})))
@@ -138,11 +139,10 @@ def test_blocked_reindex_health_skips_tool_construction(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = _tracked_missing_markdown_repo(tmp_path)
     build_tools_mock = mock.Mock(side_effect=AssertionError("tool construction skipped"))
-    monkeypatch.setattr(_srv_state, "build_tools", build_tools_mock)
+    monkeypatch.setattr(server_lazy_tools, "build_tools", build_tools_mock)
     mcp = _srv.build_server(repo)
 
     payload = _mcp_object(
@@ -240,7 +240,7 @@ def test_first_mcp_index_access_keeps_existing_index_and_source_unchanged(
             "docs/present.md": "# Present\n",
         },
     )
-    _srv_state.build_tools(repo)
+    server_lazy_tools.build_tools(repo)
     db_path = repo / ".agent-practice-docs" / "index.db"
     source_path = repo / "docs" / "present.md"
     before_db = db_path.read_bytes()
@@ -276,7 +276,7 @@ def test_mcp_preflight_race_returns_structured_markdown_state_error(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.markdown_state as _srv_helpers
     import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
@@ -314,7 +314,7 @@ def test_cached_mcp_reindex_race_does_not_add_health_to_blocked_payload(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.markdown_state as _srv_helpers
     import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/missing.md": "# Missing\n"})
@@ -365,7 +365,7 @@ def test_cached_mcp_reindex_inspection_failure_does_not_add_health(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.markdown_state as _srv_helpers
     import agent_practice_docs.interfaces.mcp.state as _srv_state
 
     repo = make_git_repo(tmp_path, {"docs/a.md": "# Alpha\n"})
@@ -426,7 +426,7 @@ def test_index_reading_mcp_tools_return_structured_error_when_markdown_inspectio
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.markdown_state as _srv_helpers
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)
@@ -456,7 +456,7 @@ def test_markdown_inspection_failure_returns_structured_error(
     import asyncio
 
     import agent_practice_docs.interfaces.mcp as _srv
-    import agent_practice_docs.interfaces.mcp.helpers as _srv_helpers
+    import agent_practice_docs.interfaces.mcp.markdown_state as _srv_helpers
 
     repo = _repo(tmp_path)
     mcp = _srv.build_server(repo)

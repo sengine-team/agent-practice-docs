@@ -13,9 +13,9 @@ import typer
 from typer.core import TyperGroup
 
 from agent_practice_docs.core.config import RepoResolutionError
+from agent_practice_docs.interfaces.cli.check_command import check
 from agent_practice_docs.interfaces.cli.common import SidecarOpt, effective_sidecar, set_cli_sidecar
 from agent_practice_docs.interfaces.cli.documents import (
-    check,
     context_init,
     graph,
     neighbors,
@@ -24,6 +24,7 @@ from agent_practice_docs.interfaces.cli.documents import (
     show,
     sidecar_app,
 )
+from agent_practice_docs.interfaces.cli.handoff_commands import handoff_app
 from agent_practice_docs.interfaces.cli.index_commands import (
     cleanup,
     doctor_app,
@@ -37,11 +38,7 @@ from agent_practice_docs.interfaces.cli.semantic_commands import (
     embed_daemon_app,
     warm,
 )
-from agent_practice_docs.interfaces.cli.workflow_commands import (
-    doc_retirer_app,
-    handoff_app,
-    migrate_app,
-)
+from agent_practice_docs.interfaces.cli.workflow_commands import doc_retirer_app, migrate_app
 from agent_practice_docs.interfaces.cli.writing_commands import writing_app
 from agent_practice_docs.semantic.settings_values import SettingsError
 

@@ -9,7 +9,9 @@ import pytest
 from mcp.server.fastmcp.exceptions import ToolError
 
 from agent_practice_docs.index.indexer import Index
-from agent_practice_docs.interfaces.mcp.state import build_tools
+from agent_practice_docs.interfaces.mcp import lazy_tools as server_lazy_tools
+from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
+from agent_practice_docs.retrieval.search import SearchOptions
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import json_list, json_object, json_string, make_git_repo
 from tests.interfaces.mcp.server_support import (
@@ -39,7 +41,7 @@ def test_read_only_mcp_tools_do_not_request_semantic_index(
         return original(repo_root, config, db_path, semantic=semantic)
 
     monkeypatch.setattr(_srv_state, "build_index", wrapped)
-    tools = _srv_state.build_tools(repo)
+    tools = server_lazy_tools.build_tools(repo)
 
     read_only_calls = [
         lambda: tools.status(),
@@ -85,9 +87,9 @@ def test_find_docs_requests_semantic_index_by_default(
         )
 
     monkeypatch.setattr(_srv_state, "build_index", fake_build_index)
-    tools = _srv_state.build_tools(repo, semantic=False)
+    tools = server_lazy_tools.build_tools(repo, semantic=False)
 
-    tools.find_docs("reader", limit=1)
+    tools.find_docs("reader", SearchOptions(limit=1))
 
     assert calls[-1] is True
 
@@ -184,14 +186,16 @@ def test_find_docs_audiences_filter_threads_through(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(repo)
-    rows = json_list(tools.find_docs("reader state", audiences=["reference"])["results"])
+    rows = json_list(
+        tools.find_docs("reader state", SearchOptions(audiences=["reference"]))["results"]
+    )
     paths = {json_string(json_object(r)["path"]) for r in rows}
     assert paths == {"docs/a.md"}
 
 
 def test_find_docs_compact_view_drops_snippet_and_provenance(tmp_path: Path) -> None:
     tools = build_tools(_repo(tmp_path))
-    rows = json_list(tools.find_docs("reader state", view="compact")["results"])
+    rows = json_list(tools.find_docs("reader state", SearchOptions(view="compact"))["results"])
     assert rows
     for row in rows:
         obj = json_object(row)
@@ -216,7 +220,9 @@ def test_find_docs_agent_index_view_carries_index_and_headings(tmp_path: Path) -
         },
     )
     tools = build_tools(repo)
-    rows = json_list(tools.find_docs("reader state body", view="agent_index")["results"])
+    rows = json_list(
+        tools.find_docs("reader state body", SearchOptions(view="agent_index"))["results"]
+    )
     rich = json_object(next(r for r in rows if json_object(r)["path"] == "docs/rich.md"))
     assert "snippet" not in rich
     assert "agent_index" in rich
@@ -234,7 +240,9 @@ def test_find_docs_max_snippet_chars_caps_snippet(tmp_path: Path) -> None:
         {"docs/long.md": "# Long\n\nalpha " + ("filler " * 80) + "reader state\n"},
     )
     tools = build_tools(repo)
-    rows = json_list(tools.find_docs("alpha", view="snippet", max_snippet_chars=20)["results"])
+    rows = json_list(
+        tools.find_docs("alpha", SearchOptions(view="snippet", max_snippet_chars=20))["results"]
+    )
     long_row = json_object(next(r for r in rows if json_object(r)["path"] == "docs/long.md"))
     assert len(json_string(long_row["snippet"])) <= 20
 

@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from agent_practice_docs.interfaces.mcp.state import McpObject, Tools
-from agent_practice_docs.semantic.daemon_client import daemon_state
+from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, as_mcp_object
+from agent_practice_docs.semantic.daemon_client import daemon_state, readiness
 
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
-    from agent_practice_docs.interfaces.mcp.state import LazyTools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -32,7 +32,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         ``probe`` (``None`` when the daemon did not reach ``ready``). A failed
         probe never changes ``state``.
         """
-        return Tools.agent_practice_docs_semantic_daemon_ensure(timeout_sec=timeout_sec)
+        status = readiness.ensure_ready(timeout_sec)
+        ready = status.get("state") == "ready"
+        probe = (
+            readiness.probe_embedding(timeout_sec=readiness.PROBE_TIMEOUT_SEC) if ready else None
+        )
+        return as_mcp_object({**status, "probe": probe})
 
     @mcp.tool()
     def agent_practice_docs_semantic_daemon_stop() -> McpObject:

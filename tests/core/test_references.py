@@ -6,6 +6,8 @@ from agent_practice_docs.core.references import (
     scan_file,
     scan_reference_source,
 )
+from agent_practice_docs.interfaces.mcp.document_neighbors import NeighborRequest
+from agent_practice_docs.retrieval.payload import DocBodyRequest
 from tests.conftest import json_list, json_object, make_git_repo
 
 
@@ -152,7 +154,7 @@ def test_discover_reference_sources_empty_include_returns_empty(tmp_path: Path) 
 
 
 def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
     make_git_repo(
         tmp_path,
@@ -162,7 +164,7 @@ def test_reference_surfaces_in_doc_neighbors(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(tmp_path)
-    result = tools.doc_neighbors("docs/a.md", edge_kinds=["referred_by"])
+    result = tools.doc_neighbors("docs/a.md", NeighborRequest(edge_kinds=["referred_by"]))
     edges = [json_object(e) for e in json_list(result["edges"])]
     assert any(e.get("dst") == "src/x.py" and e.get("kind") == "referred_by" for e in edges)
 
@@ -191,7 +193,7 @@ def test_leading_slash_reference_resolves_repo_root_edge(tmp_path: Path) -> None
 
 
 def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
     make_git_repo(
         tmp_path,
@@ -201,7 +203,7 @@ def test_non_md_source_get_doc_returns_null_node(tmp_path: Path) -> None:
         },
     )
     tools = build_tools(tmp_path)
-    got = tools.get_doc("src/x.py", include_body=True)
+    got = tools.get_doc("src/x.py", DocBodyRequest(include_body=True))
     assert got["node"] is None
     assert "body" not in got
 

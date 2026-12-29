@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, NoReturn
 import typer
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.interfaces.cli.common import echo_json, echo_lines, jsonable
 from agent_practice_docs.interfaces.cli.errors import fail
+from agent_practice_docs.interfaces.cli.output import echo_json, echo_lines, jsonable
 from agent_practice_docs.interfaces.cli.writing_paths import (
     CheckInputs,
     CommitUrlTemplate,

@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from agent_practice_docs.interfaces.cli import app, common
+from agent_practice_docs.retrieval.payload import DocBodyRequest
+from agent_practice_docs.retrieval.search import SearchOptions
 from tests.conftest import json_list, json_object, json_string
 from tests.interfaces.cli.cli_support import (
     cli_repo as _repo,
@@ -59,7 +61,7 @@ def _strip_stamp(rows: object) -> object:
 
 
 def test_search_json_parity_with_mcp_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "is_available", lambda load=False: False)
@@ -70,7 +72,7 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path, monkeypatch: pytest.Mo
     assert result.exit_code == 0, result.output
     cli_rows = json.loads(result.output)
 
-    mcp_rows = build_tools(repo).find_docs("reader state", view="compact")
+    mcp_rows = build_tools(repo).find_docs("reader state", SearchOptions(view="compact"))
 
     assert _strip_stamp(cli_rows) == _strip_stamp(mcp_rows)
 
@@ -78,7 +80,7 @@ def test_search_json_parity_with_mcp_tool(tmp_path: Path, monkeypatch: pytest.Mo
 def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) -> None:
     """An inferred live status carries the checker's qualification at every retrieval entrypoint."""
     from agent_practice_docs.index.lifecycle import LEGACY_UNVERIFIED_DETAIL
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
     repo = _repo(
         tmp_path,
@@ -113,7 +115,7 @@ def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) 
     assert cli_row["status"] == "active"
     assert cli_row["caution"] == LEGACY_UNVERIFIED_DETAIL
 
-    mcp_result = tools.find_docs("inferred", view="compact")
+    mcp_result = tools.find_docs("inferred", SearchOptions(view="compact"))
     mcp_row = json_object(json_list(mcp_result["results"])[0])
     assert mcp_row["status"] == "active"
     assert mcp_row["caution"] == LEGACY_UNVERIFIED_DETAIL
@@ -130,7 +132,7 @@ def test_lifecycle_caution_is_shared_by_cli_search_show_and_mcp(tmp_path: Path) 
     mcp_node = json_object(tools.get_doc("docs/specs/inferred.md")["node"])
     assert mcp_node["caution"] == LEGACY_UNVERIFIED_DETAIL
 
-    declared_result = tools.find_docs("declared", view="compact")
+    declared_result = tools.find_docs("declared", SearchOptions(view="compact"))
     declared_row = json_object(json_list(declared_result["results"])[0])
     assert declared_row["status"] == "active"
     assert declared_row["caution"] is None
@@ -164,7 +166,7 @@ def test_search_audience_flag_filters(tmp_path: Path):
 def test_search_json_parity_default_snippet_view(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
     from agent_practice_docs.semantic.embedding import embed
 
     monkeypatch.setattr(embed, "is_available", lambda load=False: False)
@@ -179,7 +181,7 @@ def test_search_json_parity_default_snippet_view(
 
 
 def test_show_json_parity_with_mcp_tool(tmp_path: Path):
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     args = ["docs/a.md", "--section", "Open Questions", "--max-chars", "12"]
@@ -188,14 +190,14 @@ def test_show_json_parity_with_mcp_tool(tmp_path: Path):
     cli_payload = json.loads(result.output)
 
     mcp_payload = build_tools(repo).get_doc(
-        "docs/a.md", body_mode="section", heading="Open Questions", max_chars=12
+        "docs/a.md", DocBodyRequest(body_mode="section", heading="Open Questions", max_chars=12)
     )
 
     assert _strip_stamp(cli_payload) == _strip_stamp(mcp_payload)
 
 
 def test_show_json_parity_full_body(tmp_path: Path):
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
     repo = _repo(tmp_path, _PARITY_FILES)
     result = runner.invoke(
@@ -204,7 +206,7 @@ def test_show_json_parity_full_body(tmp_path: Path):
     assert result.exit_code == 0, result.output
     cli_payload = json.loads(result.output)
 
-    mcp_payload = build_tools(repo).get_doc("docs/a.md", body_mode="full")
+    mcp_payload = build_tools(repo).get_doc("docs/a.md", DocBodyRequest(body_mode="full"))
 
     assert _strip_stamp(cli_payload) == _strip_stamp(mcp_payload)
 
@@ -313,7 +315,7 @@ def test_search_uses_saved_vectors_without_building(
 ) -> None:
     pytest.importorskip("sqlite_vec")
 
-    from agent_practice_docs.interfaces.mcp.state import build_tools
+    from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
     from agent_practice_docs.semantic.embedding import embed
 
     vector = [1.0] + [0.0] * (embed.DIM - 1)

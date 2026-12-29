@@ -1,210 +1,47 @@
+"""The MCP tools that read, check and re-index a repository's documents."""
+
 from __future__ import annotations
 
-import asyncio
-import threading
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from agent_practice_docs.core.config import load_config
-from agent_practice_docs.core.model import (  # noqa: TC001  # FastMCP evaluates enum annotations at runtime
-    EdgeKind,
-    Kind,
-    Level,
-    Status,
-)
-from agent_practice_docs.core.search_budget import (
-    SearchBudget,
-    SearchDeadlineExceeded,
-    use_search_budget,
-)
-from agent_practice_docs.interfaces.mcp import helpers
-from agent_practice_docs.interfaces.mcp.helpers import (
-    BodyMode,
-    GraphFormat,
+from agent_practice_docs.index.export import DEFAULT_GRAPH_LIMIT, DEFAULT_NEIGHBORS_LIMIT
+from agent_practice_docs.interfaces.mcp.document_check import BaselineUpdate, CheckRequest
+from agent_practice_docs.interfaces.mcp.document_neighbors import NeighborRequest
+from agent_practice_docs.interfaces.mcp.markdown_state import (
     MarkdownStateMcpError,
+    doctor_markdown_state,
+    markdown_state_preflight_payload,
+)
+from agent_practice_docs.interfaces.mcp.repo_paths import repo_parts
+from agent_practice_docs.interfaces.mcp.tool_contract import (
+    BodyMode,
+    EdgeKindFilter,
+    GraphFormat,
     McpObject,
     NeighborDirection,
-    SearchView,
-    doctor_markdown_state,
-    logger,
-    markdown_state_preflight_payload,
-    repo_parts,
     run_index_tool_in_thread,
 )
-from agent_practice_docs.interfaces.mcp.state import (
-    DEFAULT_GRAPH_LIMIT,
-    DEFAULT_NEIGHBORS_LIMIT,
-    BaselineUpdate,
-    CheckRequest,
-    SearchQuery,
-)
+from agent_practice_docs.retrieval.payload import DocBodyRequest
 from agent_practice_docs.workflows.documents import scaffold
 from agent_practice_docs.workflows.maintenance.index_health import build_index_health
 
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
-    from agent_practice_docs.interfaces.mcp.state import (
-        LazyTools,
-        Tools,
-    )
+    from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     """Register the document tools on ``mcp``."""
-    search_admissions: dict[str, asyncio.Lock] = {}
-
-    @mcp.tool()
-    async def agent_practice_docs_search(
-        query: str,
-        limit: int = 10,
-        kinds: list[Kind] | None = None,
-        levels: list[Level] | None = None,
-        statuses: list[Status] | None = None,
-        audiences: list[str] | None = None,
-        view: SearchView = "snippet",
-        max_snippet_chars: int = 160,
-        repo: str | None = None,
-    ) -> McpObject:
-        """Lifecycle-aware search over the repo's markdown.
-
-        ``compact`` drops the snippet; ``agent_index`` adds the Agent Index map
-        + headings instead of prose. ``max_snippet_chars`` caps the snippet
-        window (snippet view only; 0 = unlimited). Returns an envelope of
-        ``{"retrieval": {"backend", "degraded", "degraded_reason?"}, "results": [...]}``.
-        Healthy retrieval has ``degraded: false`` and omits ``degraded_reason``. A fallback has
-        ``degraded: true`` with a concrete reason.
-        ``refresh_incomplete: true`` means the current lexical refresh could not
-        finish before the request deadline; its empty ``results`` are not proof
-        that no matching document exists, so callers should retry.
-        """
-        cancelled = threading.Event()
-        deadline = time.monotonic() + helpers.MCP_SEARCH_DEADLINE_SEC
-        budget = SearchBudget(deadline, cancelled)
-        # Reserve MCP_SEARCH_LEXICAL_RESERVE_SEC (or half the deadline when the
-        # deadline is not larger) for the lexical fallback so a slow runner can
-        # still return fresh lexical rows before the outer timeout fires.
-        lexical_reserve = (
-            helpers.MCP_SEARCH_LEXICAL_RESERVE_SEC
-            if helpers.MCP_SEARCH_LEXICAL_RESERVE_SEC < helpers.MCP_SEARCH_DEADLINE_SEC
-            else helpers.MCP_SEARCH_DEADLINE_SEC * 0.5
-        )
-        semantic_budget = SearchBudget(deadline - lexical_reserve, cancelled)
-        ws = lazy_tools.resolve(repo)
-        repo_key = f"{ws.docs_root}\0{ws.app_root}"
-        admission = search_admissions.setdefault(repo_key, asyncio.Lock())
-
-        def release_after_worker(task: asyncio.Task[McpObject]) -> None:
-            try:
-                task.result()
-            except asyncio.CancelledError:
-                logger.debug("cancelled MCP search worker finished")
-            except SearchDeadlineExceeded:
-                logger.debug("cancelled MCP search worker observed its budget")
-            except Exception:
-                logger.exception("MCP search worker failed after deadline")
-            admission.release()
-
-        def search() -> McpObject:
-            kind_values = [k.value for k in kinds] if kinds is not None else None
-            level_values = [lv.value for lv in levels] if levels is not None else None
-            status_values = [s.value for s in statuses] if statuses is not None else None
-            tools: Tools | None = None
-            try:
-                with use_search_budget(semantic_budget):
-                    tools = lazy_tools.get(repo)
-                    return tools.find_docs(
-                        query,
-                        limit,
-                        kinds=kind_values,
-                        levels=level_values,
-                        statuses=status_values,
-                        audiences=audiences,
-                        view=view,
-                        max_snippet_chars=max_snippet_chars,
-                    )
-            except SearchDeadlineExceeded:
-                if cancelled.is_set():
-                    raise
-                if tools is None:
-                    return {
-                        "retrieval": {
-                            "backend": "lexical",
-                            "degraded": True,
-                            "degraded_reason": "semantic refresh did not complete",
-                        },
-                        "results": [],
-                        "refresh_incomplete": True,
-                    }
-                try:
-                    with use_search_budget(budget):
-                        return tools.find_docs_lexical(
-                            SearchQuery(
-                                query=query,
-                                limit=limit,
-                                kinds=kind_values,
-                                levels=level_values,
-                                statuses=status_values,
-                                audiences=audiences,
-                                view=view,
-                                max_snippet_chars=max_snippet_chars,
-                            )
-                        )
-                except SearchDeadlineExceeded:
-                    return {
-                        "retrieval": {
-                            "backend": "lexical",
-                            "degraded": True,
-                            "degraded_reason": "semantic refresh did not complete",
-                        },
-                        "results": [],
-                        "refresh_incomplete": True,
-                    }
-
-        acquired = False
-        worker: asyncio.Task[McpObject] | None = None
-        try:
-            async with asyncio.timeout(budget.remaining_timeout()):
-                await admission.acquire()
-            acquired = True
-            worker = asyncio.create_task(asyncio.to_thread(search))
-            async with asyncio.timeout(budget.remaining_timeout()):
-                return await asyncio.shield(worker)
-        except TimeoutError:
-            if worker is not None and worker.done() and not worker.cancelled():
-                return worker.result()
-            cancelled.set()
-            if worker is not None:
-                worker.add_done_callback(release_after_worker)
-                acquired = False
-            return {
-                "retrieval": {
-                    "backend": "lexical",
-                    "degraded": True,
-                    "degraded_reason": "semantic refresh still in progress",
-                },
-                "results": [],
-                "refresh_incomplete": True,
-            }
-        except asyncio.CancelledError:
-            cancelled.set()
-            if worker is not None:
-                worker.add_done_callback(release_after_worker)
-                acquired = False
-            raise
-        except MarkdownStateMcpError as exc:
-            return exc.payload
-        finally:
-            if acquired:
-                admission.release()
 
     @mcp.tool()
     @run_index_tool_in_thread
     def agent_practice_docs_neighbors(
         path: str,
         depth: int = 1,
-        edge_kinds: list[EdgeKind] | None = None,
+        edge_kinds: EdgeKindFilter | None = None,
         direction: NeighborDirection = "both",
         limit: int = DEFAULT_NEIGHBORS_LIMIT,
         repo: str | None = None,
@@ -216,10 +53,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         try:
             return lazy_tools.get(repo).doc_neighbors(
                 path,
-                depth,
-                edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
-                direction=direction,
-                limit=limit,
+                NeighborRequest(
+                    depth=depth,
+                    edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
+                    direction=direction,
+                    limit=limit,
+                ),
             )
         except MarkdownStateMcpError as exc:
             return exc.payload
@@ -247,12 +86,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         try:
             return lazy_tools.get(repo).get_doc(
                 path,
-                include_body,
-                body_mode=body_mode,
-                heading=heading,
-                start_line=start_line,
-                end_line=end_line,
-                max_chars=max_chars,
+                DocBodyRequest(
+                    body_mode=body_mode,
+                    heading=heading,
+                    start_line=start_line,
+                    end_line=end_line,
+                    max_chars=max_chars,
+                    include_body=include_body,
+                ),
             )
         except MarkdownStateMcpError as exc:
             return exc.payload
@@ -397,7 +238,6 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     if not all(
         callable(tool)
         for tool in (
-            agent_practice_docs_search,
             agent_practice_docs_neighbors,
             agent_practice_docs_show,
             agent_practice_docs_graph,
