@@ -101,6 +101,19 @@ def serve_tcp(
         )
 
 
+def _serve_or_drop(
+    conn: socket.socket, serve_connection: Callable[[socket.socket], connections.Outcome]
+) -> connections.Outcome:
+    """Serve one connection; whatever it sent, a failure drops it and never stops the server."""
+    try:
+        return serve_connection(conn)
+    except OSError as exc:
+        logger.debug("embed daemon: dropped a connection: %s", exc)
+    except Exception:
+        logger.exception("embed daemon: a connection failed")
+    return "ignored"
+
+
 def _serve_loop(
     server: socket.socket,
     serve_connection: Callable[[socket.socket], connections.Outcome],
@@ -119,15 +132,7 @@ def _serve_loop(
         except TimeoutError:
             continue
         with conn:
-            try:
-                outcome = serve_connection(conn)
-            except OSError as exc:
-                logger.debug("embed daemon: dropped a connection: %s", exc)
-                continue
-            except Exception:
-                # No request may stop the server.
-                logger.exception("embed daemon: a connection failed")
-                continue
+            outcome = _serve_or_drop(conn, serve_connection)
         if outcome == "shutdown":
             return 0
         if outcome == "served":

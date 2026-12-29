@@ -19,6 +19,7 @@ from agent_practice_docs.core.issues import (
     summarize_issues,
     write_baseline,
 )
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.index.md_state import indexing_blocked_envelope
 from agent_practice_docs.interfaces.cli.common import (
     SidecarOpt,
@@ -190,10 +191,9 @@ def check(
     issues = list_issues(
         load_index(
             ws.docs_root,
-            semantic=False,
-            reference_edges=want_orphan,
-            cache=True,
-            app_root=ws.app_root,
+            BuildOptions(
+                semantic=False, reference_edges=want_orphan, cache=True, app_root=ws.app_root
+            ),
         ),
         types=effective_types,
     )

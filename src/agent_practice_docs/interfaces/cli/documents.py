@@ -14,9 +14,11 @@ from agent_practice_docs.index.export import (
     export_graph,
     format_neighbors,
 )
+from agent_practice_docs.index.indexer import BuildOptions
 from agent_practice_docs.interfaces.cli.common import (
     HOST_CWD_VAR,
     SidecarOpt,
+    build_lexical_index,
     close_backend,
     effective_sidecar,
     load_index,
@@ -78,7 +80,8 @@ def search(
     """Search documents with keywords and any compatible saved vectors."""
     ws = preflight_workspace(repo, sidecar, json_output=json_output)
     idx = load_index(
-        ws.docs_root, build_vectors=False, reference_edges=False, cache=True, app_root=ws.app_root
+        ws.docs_root,
+        BuildOptions(build_vectors=False, reference_edges=False, cache=True, app_root=ws.app_root),
     )
     try:
         hits, report = search_docs_with_report(
@@ -125,7 +128,7 @@ def neighbors(
 ) -> None:
     effective_limit = _effective_limit(limit, show_all)
     ws = preflight_workspace(repo, sidecar)
-    idx = load_index(ws.docs_root, semantic=False, app_root=ws.app_root)
+    idx = build_lexical_index(ws.docs_root, app_root=ws.app_root)
     out = format_neighbors(idx.graph.neighbors(path, depth=depth), limit=effective_limit)
     if out:
         typer.echo(out)
@@ -162,7 +165,7 @@ def show(
         body_mode, (start_line, end_line) = "range", _parse_range(range_spec)
 
     ws = preflight_workspace(repo, sidecar, json_output=json_output)
-    idx = load_index(ws.docs_root, semantic=False, app_root=ws.app_root)
+    idx = build_lexical_index(ws.docs_root, app_root=ws.app_root)
     try:
         payload = build_doc_payload(
             idx,
@@ -200,7 +203,7 @@ def graph(
 ) -> None:
     effective_limit = _effective_limit(limit, show_all)
     ws = preflight_workspace(repo, sidecar, json_output=format == GraphFormat.json)
-    g = load_index(ws.docs_root, semantic=False, app_root=ws.app_root).graph
+    g = build_lexical_index(ws.docs_root, app_root=ws.app_root).graph
     typer.echo(export_graph(g, format.value, limit=effective_limit))
 
 

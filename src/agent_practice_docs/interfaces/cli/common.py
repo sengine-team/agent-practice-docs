@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shlex
 from contextvars import ContextVar
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, cast
 
@@ -63,45 +64,15 @@ def preflight_workspace(
     return ws
 
 
-def load_index(
-    repo: Path,
-    *,
-    semantic: bool = True,
-    build_vectors: bool = True,
-    reference_edges: bool = True,
-    cache: bool = False,
-    filesystem: bool = False,
-    app_root: Path | None = None,
-) -> Index:
+def load_index(repo: Path, options: BuildOptions, *, filesystem: bool = False) -> Index:
+    """Build the index of *repo*, whose options may name the application a sidecar documents."""
     cfg = load_config(repo)
     if filesystem:
         cfg = cfg.model_copy(update={"mode": "filesystem"})
     ensure_agent_practice_docs_dir(repo)
-    db = default_db(repo)
-    if app_root is not None and app_root != repo:
-        return build_index(
-            repo,
-            cfg,
-            db,
-            BuildOptions(
-                semantic=semantic,
-                build_vectors=build_vectors,
-                reference_edges=reference_edges,
-                cache=cache,
-                app_root=app_root,
-            ),
-        )
-    return build_index(
-        repo,
-        cfg,
-        db,
-        BuildOptions(
-            semantic=semantic,
-            build_vectors=build_vectors,
-            reference_edges=reference_edges,
-            cache=cache,
-        ),
-    )
+    if options.app_root == repo:
+        options = replace(options, app_root=None)
+    return build_index(repo, cfg, default_db(repo), options)
 
 
 def resolve_repo(repo: Path, sidecar: Path | None = None) -> Path:
@@ -121,7 +92,9 @@ def close_backend(index: Index) -> None:
 def build_lexical_index(
     repo_root: Path, *, filesystem: bool = False, app_root: Path | None = None
 ) -> Index:
-    return load_index(repo_root, semantic=False, filesystem=filesystem, app_root=app_root)
+    return load_index(
+        repo_root, BuildOptions(semantic=False, app_root=app_root), filesystem=filesystem
+    )
 
 
 def reindex_summary(index: Index) -> JsonObject:
