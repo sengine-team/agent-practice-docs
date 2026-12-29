@@ -8,6 +8,7 @@ from agent_practice_docs.index.graph import Graph
 from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.index.store.backend import RetrievalReport
 from agent_practice_docs.retrieval.search import (
+    SearchOptions,
     build_search_rows,
     search_docs,
     search_docs_with_report,
@@ -42,7 +43,7 @@ def test_retired_is_flagged_not_hidden(tmp_path: Path):
 def test_include_stale_false_excludes_retired(tmp_path: Path):
     repo = _repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
-    paths = [h.path for h in search_docs(idx, "reader state", include_stale=False)]
+    paths = [h.path for h in search_docs(idx, "reader state", SearchOptions(include_stale=False))]
     assert "docs/live.md" in paths
     assert "docs/old.md" not in paths  # deprioritised status excluded when asked
 
@@ -57,7 +58,7 @@ def test_snippet_comes_from_body(tmp_path: Path):
 def test_compact_view_carries_no_snippet_or_body(tmp_path: Path):
     repo = _repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
-    hits = search_docs(idx, "reader state", view="compact")
+    hits = search_docs(idx, "reader state", SearchOptions(view="compact"))
     assert hits
     assert all(h.snippet == "" for h in hits)
     assert all(h.agent_index is None and h.headings is None for h in hits)
@@ -79,7 +80,7 @@ def test_agent_index_view_returns_index_and_headings(tmp_path: Path):
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     hit = next(
         h
-        for h in search_docs(idx, "reader state details", view="agent_index")
+        for h in search_docs(idx, "reader state details", SearchOptions(view="agent_index"))
         if h.path == "docs/rich.md"
     )
     assert hit.snippet == ""  # no prose body
@@ -98,14 +99,14 @@ def test_max_snippet_chars_caps_and_zero_is_unlimited(tmp_path: Path):
 
     capped = next(
         h
-        for h in search_docs(idx, "alpha", view="snippet", max_snippet_chars=20)
+        for h in search_docs(idx, "alpha", SearchOptions(view="snippet", max_snippet_chars=20))
         if h.path == "docs/long.md"
     )
     assert len(capped.snippet) <= 20
 
     uncapped = next(
         h
-        for h in search_docs(idx, "alpha", view="snippet", max_snippet_chars=0)
+        for h in search_docs(idx, "alpha", SearchOptions(view="snippet", max_snippet_chars=0))
         if h.path == "docs/long.md"
     )
     assert len(uncapped.snippet) > 160  # unlimited reaches past the default window
@@ -127,7 +128,7 @@ def test_compact_and_agent_index_rows_carry_audience(tmp_path: Path):
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     for view in ("compact", "agent_index"):
-        hits, report = search_docs_with_report(idx, "reader state", view=view)
+        hits, report = search_docs_with_report(idx, "reader state", SearchOptions(view=view))
         a = next(h for h in hits if h.path == "docs/a.md")
         b = next(h for h in hits if h.path == "docs/b.md")
         assert a.audience == "reference"
@@ -151,7 +152,7 @@ def test_snippet_row_carries_audience_for_parity(tmp_path: Path):
         },
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
-    hits, report = search_docs_with_report(idx, "reader state", view="snippet")
+    hits, report = search_docs_with_report(idx, "reader state", SearchOptions(view="snippet"))
     envelope = build_search_rows(hits, "snippet", idx.reindexed_at, report)
     rows = json_list(envelope["results"])
     row = json_object(next(r for r in rows if json_object(r)["path"] == "docs/a.md"))
@@ -173,7 +174,7 @@ def test_audiences_filter_includes_matching_and_excludes_unset(tmp_path: Path):
         },
     )
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
-    hits = search_docs(idx, "reader state", audiences=["reference"])
+    hits = search_docs(idx, "reader state", SearchOptions(audiences=["reference"]))
     paths = {h.path for h in hits}
     assert paths == {"docs/a.md"}
 
@@ -182,7 +183,7 @@ def test_unknown_view_raises(tmp_path: Path):
     repo = _repo(tmp_path)
     idx = build_index(repo, Config(roots=["docs"]), tmp_path / "idx.db")
     with pytest.raises(ValueError):
-        search_docs(idx, "reader state", view="bogus")
+        search_docs(idx, "reader state", SearchOptions(view="bogus"))
 
 
 def test_views_share_hits_and_order(tmp_path: Path):
@@ -191,7 +192,7 @@ def test_views_share_hits_and_order(tmp_path: Path):
     base = [h.path for h in search_docs(idx, "reader state")]
     assert base
     for view in ("compact", "agent_index"):
-        assert [h.path for h in search_docs(idx, "reader state", view=view)] == base
+        assert [h.path for h in search_docs(idx, "reader state", SearchOptions(view=view))] == base
 
 
 def test_envelope_present_for_every_view_including_zero_hits(tmp_path: Path) -> None:
@@ -207,7 +208,7 @@ def test_envelope_present_for_every_view_including_zero_hits(tmp_path: Path) -> 
         # this is zero-hits by construction rather than by hoping a vector backend (which
         # always returns its k nearest neighbours) finds nothing for a nonsense query.
         hits, report = search_docs_with_report(
-            idx, "reader state", view=view, kinds=["no-such-kind-anywhere"]
+            idx, "reader state", SearchOptions(view=view, kinds=["no-such-kind-anywhere"])
         )
         envelope = build_search_rows(hits, view, idx.reindexed_at, report)
         assert set(envelope) == {"retrieval", "results"}

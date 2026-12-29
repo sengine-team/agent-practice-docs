@@ -41,8 +41,9 @@ from agent_practice_docs.interfaces.cli.common import (
     resolve_cli_workspace,
 )
 from agent_practice_docs.interfaces.cli.errors import fail
+from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from agent_practice_docs.retrieval.search import (
-    build_doc_payload,
+    SearchOptions,
     build_search_rows,
     search_docs_with_report,
 )
@@ -106,13 +107,15 @@ def search(
         hits, report = search_docs_with_report(
             idx,
             query,
-            kinds=kind,
-            levels=level,
-            statuses=status,
-            audiences=audience,
-            limit=limit,
-            view=view,
-            max_snippet_chars=max_snippet_chars,
+            SearchOptions(
+                kinds=kind,
+                levels=level,
+                statuses=status,
+                audiences=audience,
+                limit=limit,
+                view=view,
+                max_snippet_chars=max_snippet_chars,
+            ),
         )
     except ValueError as exc:
         fail(str(exc), code=2)
@@ -187,12 +190,14 @@ def show(
         payload = build_doc_payload(
             idx,
             path,
-            body_mode=body_mode,
-            heading=heading,
-            start_line=start_line,
-            end_line=end_line,
-            max_chars=max_chars,
-            include_body=include_body,
+            DocBodyRequest(
+                body_mode=body_mode,
+                heading=heading,
+                start_line=start_line,
+                end_line=end_line,
+                max_chars=max_chars,
+                include_body=include_body,
+            ),
         )
     except ValueError as exc:
         fail(str(exc), code=2)

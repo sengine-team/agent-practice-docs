@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from agent_practice_docs.index.store.backend import RetrievalReport
     from agent_practice_docs.interfaces.mcp.helpers import McpObject
     from agent_practice_docs.interfaces.mcp.state import Tools
-    from agent_practice_docs.retrieval.search import SearchHit
+    from agent_practice_docs.retrieval.search import SearchHit, SearchOptions
 
 
 def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
@@ -134,31 +134,11 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
         )
 
     def slow_search(
-        index: Index,
-        query: str,
-        limit: int = 10,
-        kinds: list[str] | None = None,
-        levels: list[str] | None = None,
-        statuses: list[str] | None = None,
-        audiences: list[str] | None = None,
-        view: str = "snippet",
-        max_snippet_chars: int = 160,
-        include_stale: bool = True,
+        index: Index, query: str, options: SearchOptions | None = None
     ) -> tuple[list[SearchHit], RetrievalReport]:
         entered.set()
         time.sleep(0.2)
-        return original_search(
-            index,
-            query,
-            kinds=kinds,
-            levels=levels,
-            statuses=statuses,
-            audiences=audiences,
-            view=view,
-            max_snippet_chars=max_snippet_chars,
-            include_stale=include_stale,
-            limit=limit,
-        )
+        return original_search(index, query, options)
 
     monkeypatch.setattr(server_state, "build_index", bind_semantic_build)
     monkeypatch.setattr(server_state, "search_docs_with_report", slow_search)

@@ -136,11 +136,8 @@ def test_eval_recall_hybrid_vs_lexical(tmp_path: Path) -> None:
         qtype = q["type"]
 
         # Lexical
-        try:
-            lex_raw = lex_idx.backend.search(query_text, statuses=None, limit=TOP_K * 2)
-            lex_top = _top5_paths(lex_raw)
-        except Exception:
-            lex_top = []
+        lex_raw = lex_idx.backend.search(query_text, statuses=None, limit=TOP_K * 2)
+        lex_top = _top5_paths(lex_raw)
         lex_r = _recall_at_k(lex_top, expected)
         lex_recalls.append(lex_r)
 

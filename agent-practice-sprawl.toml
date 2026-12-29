@@ -1074,7 +1074,7 @@ owns = "Answer document search queries over the index."
 capabilities = []
 consumers = ["retrieval-trials", "workflows-retire", "workflows-promotion", "workflows", "interfaces-cli", "interfaces-mcp", "workflows-maintenance"]
 may_import = ["core", "semantic", "index", "index-store"]
-public = ["src/agent_practice_docs/retrieval/search.py"]
+public = ["src/agent_practice_docs/retrieval/payload.py", "src/agent_practice_docs/retrieval/search.py"]
 exceptions = []
 
 [[module]]

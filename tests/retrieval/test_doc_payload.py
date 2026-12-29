@@ -13,7 +13,7 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from agent_practice_docs.index.indexer import Index, build_index
-from agent_practice_docs.retrieval.search import build_doc_payload
+from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from tests.conftest import make_git_repo
 
 if TYPE_CHECKING:
@@ -61,7 +61,7 @@ def index(tmp_path: Path) -> Index:
 
 def _view(index: Index, path: str = "docs/doc.md", **options: Unpack[_Options]) -> str:
     """Return the payload after ``node`` and ``reindexed_at``, as ordered JSON text."""
-    payload = build_doc_payload(index, path, **options)
+    payload = build_doc_payload(index, path, DocBodyRequest(**options))
     assert list(payload)[:3] == ["node", "reindexed_at", "body_mode"]
     del payload["node"], payload["reindexed_at"]
     return json.dumps(payload)

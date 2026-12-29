@@ -37,8 +37,9 @@ from agent_practice_docs.interfaces.mcp.helpers import (
     markdown_state_preflight_payload,
     raise_if_markdown_state_blocks_indexing,
 )
+from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from agent_practice_docs.retrieval.search import (
-    build_doc_payload,
+    SearchOptions,
     build_search_rows,
     search_docs_with_report,
 )
@@ -195,13 +196,15 @@ class Tools:
             hits, report = search_docs_with_report(
                 self.index,
                 query,
-                kinds=kinds,
-                levels=levels,
-                statuses=statuses,
-                audiences=audiences,
-                limit=limit,
-                view=view,
-                max_snippet_chars=max_snippet_chars,
+                SearchOptions(
+                    kinds=kinds,
+                    levels=levels,
+                    statuses=statuses,
+                    audiences=audiences,
+                    limit=limit,
+                    view=view,
+                    max_snippet_chars=max_snippet_chars,
+                ),
             )
             self._last_search_report = report
             return build_search_rows(hits, view, stamp, report)
@@ -226,13 +229,15 @@ class Tools:
                 hits, _report = search_docs_with_report(
                     lexical_index,
                     search.query,
-                    kinds=search.kinds,
-                    levels=search.levels,
-                    statuses=search.statuses,
-                    audiences=search.audiences,
-                    limit=search.limit,
-                    view=search.view,
-                    max_snippet_chars=search.max_snippet_chars,
+                    SearchOptions(
+                        kinds=search.kinds,
+                        levels=search.levels,
+                        statuses=search.statuses,
+                        audiences=search.audiences,
+                        limit=search.limit,
+                        view=search.view,
+                        max_snippet_chars=search.max_snippet_chars,
+                    ),
                 )
             finally:
                 lexical_backend.con.close()
@@ -295,12 +300,14 @@ class Tools:
             return build_doc_payload(
                 self.index,
                 path,
-                body_mode=body_mode,
-                heading=heading,
-                start_line=start_line,
-                end_line=end_line,
-                max_chars=max_chars,
-                include_body=include_body,
+                DocBodyRequest(
+                    body_mode=body_mode,
+                    heading=heading,
+                    start_line=start_line,
+                    end_line=end_line,
+                    max_chars=max_chars,
+                    include_body=include_body,
+                ),
             )
 
     def status(self) -> McpObject:

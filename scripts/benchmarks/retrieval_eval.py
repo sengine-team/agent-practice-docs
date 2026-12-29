@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, TypedDict
 from agent_practice_docs.core.config import Config, load_config
 from agent_practice_docs.index.indexer import Index, build_index
 from agent_practice_docs.index.store.vectors import is_sqlite_connection
-from agent_practice_docs.retrieval.search import search_docs_with_report
+from agent_practice_docs.retrieval.search import SearchOptions, search_docs_with_report
 from agent_practice_docs.semantic.embedding.embed import semantic_search_configuration
 from scripts.benchmarks.retrieval_dataset import (
     DatasetValidationError,
@@ -140,7 +140,9 @@ def _evaluate_mode(
     try:
         for query in queries:
             query_started = time.perf_counter()
-            hits, report = search_docs_with_report(index, query.query, limit=RETRIEVAL_LIMIT)
+            hits, report = search_docs_with_report(
+                index, query.query, SearchOptions(limit=RETRIEVAL_LIMIT)
+            )
             if mode == "hybrid":
                 ensure_healthy_hybrid_report(report)
             ranked_paths = deduplicated_paths([hit.path for hit in hits])

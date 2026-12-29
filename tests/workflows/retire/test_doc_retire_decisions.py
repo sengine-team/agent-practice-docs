@@ -9,7 +9,7 @@ import pytest
 
 from agent_practice_docs.core.config import load_config
 from agent_practice_docs.index.indexer import build_index
-from agent_practice_docs.retrieval.search import build_doc_payload
+from agent_practice_docs.retrieval.payload import DocBodyRequest, build_doc_payload
 from agent_practice_docs.workflows.retire import (
     RetentionAction,
     StrictCheckFailed,
@@ -125,10 +125,7 @@ def test_two_retirements_have_unique_retrievable_decision_sections(tmp_path: Pat
         heading = f"{date.today().isoformat()} Retired: {path}"
         assert decisions.count(f"### {heading}") == 1
         section = build_doc_payload(
-            index,
-            "docs/context/decisions.md",
-            body_mode="section",
-            heading=heading,
+            index, "docs/context/decisions.md", DocBodyRequest(body_mode="section", heading=heading)
         )
         assert section["heading_text"] == heading
         body = section["body"]

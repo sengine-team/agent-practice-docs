@@ -172,7 +172,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
         pytest.skip("semantic extra not installed")
 
     from agent_practice_docs.index.indexer import build_index
-    from agent_practice_docs.retrieval.search import search_docs
+    from agent_practice_docs.retrieval.search import SearchOptions, search_docs
 
     _git(tmp_path, "init")
     d = tmp_path / "docs"
@@ -187,7 +187,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     _git(tmp_path, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "x")
 
     idx = build_index(tmp_path, Config(roots=["docs"]), tmp_path / "idx.db")
-    hits = search_docs(idx, "spec content", kinds=["spec"])
+    hits = search_docs(idx, "spec content", SearchOptions(kinds=["spec"]))
     paths = [h.path for h in hits]
     assert "docs/spec.md" in paths
     # Kind filter must exclude the plan even if it matched semantically
