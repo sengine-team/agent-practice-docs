@@ -18,6 +18,7 @@ from agent_practice_docs.memory.search import (
     MemoryRetrieval,
     MemoryScopeRequest,
     MemorySearchScope,
+    MemoryWakeupLimits,
     build_wakeup_packet,
 )
 from agent_practice_docs.workflows.promotion.decoding import (
@@ -207,8 +208,10 @@ def _read(
             retrieval,
             request=request,
             current_repo_id=current_repo_id,
-            limit=8 if options.limit is None else options.limit,
-            max_characters=options.max_characters,
+            limits=MemoryWakeupLimits(
+                limit=8 if options.limit is None else options.limit,
+                max_characters=options.max_characters,
+            ),
         )
         return {
             "ok": True,

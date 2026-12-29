@@ -8,12 +8,12 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from agent_practice_docs.memory.search.retrieval import (
+    from agent_practice_docs.memory.search.results import (
         MemoryCitation,
-        MemoryRetrieval,
         MemoryScopeRequest,
         MemoryWakeupEntry,
     )
+    from agent_practice_docs.memory.search.retrieval import MemoryRetrieval
 
 MAX_WAKEUP_ENTRIES = 8
 MAX_WAKEUP_CHARACTERS = 6_000
@@ -22,6 +22,15 @@ UNVERIFIED_WARNING = "Memory is unverified recall. Verify it against current evi
 
 class MemoryWakeupError(ValueError):
     """Raised when a caller requests a wakeup packet outside its bounded contract."""
+
+
+@dataclass(frozen=True)
+class MemoryWakeupLimits:
+    """How large one packet may be, and the instant expiry is judged at."""
+
+    limit: int = MAX_WAKEUP_ENTRIES
+    max_characters: int = MAX_WAKEUP_CHARACTERS
+    now: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -49,13 +58,13 @@ def build_wakeup_packet(
     *,
     request: MemoryScopeRequest,
     current_repo_id: str | None,
-    limit: int = MAX_WAKEUP_ENTRIES,
-    max_characters: int = MAX_WAKEUP_CHARACTERS,
-    now: datetime | None = None,
+    limits: MemoryWakeupLimits | None = None,
 ) -> MemoryWakeupPacket:
     """Select and serialize complete items without reading outside the requested namespaces."""
+    bounds = limits or MemoryWakeupLimits()
+    limit, max_characters = bounds.limit, bounds.max_characters
     _validate_limits(limit, max_characters)
-    observed_now = now or datetime.now(UTC)
+    observed_now = bounds.now or datetime.now(UTC)
     active: list[MemoryWakeupEntry] = []
     expired_count = 0
     for entry in retrieval.wakeup_entries(request=request, current_repo_id=current_repo_id):

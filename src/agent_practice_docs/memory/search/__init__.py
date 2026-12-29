@@ -16,6 +16,7 @@ from agent_practice_docs.memory.search.store import (
     MemoryIndex,
 )
 from agent_practice_docs.memory.search.wakeup import (
+    MemoryWakeupLimits,
     build_wakeup_packet,
 )
 
@@ -26,5 +27,6 @@ __all__ = [
     "MemoryRetrieval",
     "MemoryScopeRequest",
     "MemorySearchScope",
+    "MemoryWakeupLimits",
     "build_wakeup_packet",
 ]

@@ -138,7 +138,7 @@ def memory_surface(
         FakeMemoryEmbeddingTransport,
     )
     monkeypatch.setattr(
-        "agent_practice_docs.memory.search.retrieval._now_ns", _fixed_retrieval_now_ns
+        "agent_practice_docs.memory.search.results._now_ns", _fixed_retrieval_now_ns
     )
     try:
         yield MemorySurfaceFixture(repo, config, "alice", repo_id)
