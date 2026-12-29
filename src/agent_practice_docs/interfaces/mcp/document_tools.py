@@ -10,9 +10,8 @@ from agent_practice_docs.index.export import DEFAULT_GRAPH_LIMIT, DEFAULT_NEIGHB
 from agent_practice_docs.interfaces.mcp.document_check import BaselineUpdate, CheckRequest
 from agent_practice_docs.interfaces.mcp.document_neighbors import NeighborRequest
 from agent_practice_docs.interfaces.mcp.markdown_state import (
-    MarkdownStateMcpError,
+    blocked_state_as_result,
     doctor_markdown_state,
-    markdown_state_preflight_payload,
 )
 from agent_practice_docs.interfaces.mcp.repo_paths import repo_parts
 from agent_practice_docs.interfaces.mcp.tool_contract import (
@@ -30,7 +29,15 @@ from agent_practice_docs.workflows.maintenance.index_health import build_index_h
 if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
+    from agent_practice_docs.core.config import WorkspaceRoots
     from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
+
+
+def _bootstrap_target(lazy_tools: LazyTools, repo: str | None) -> WorkspaceRoots:
+    """An explicit *repo* must be a git root itself; never fall back to the server's repo."""
+    if repo is None:
+        return lazy_tools.resolve(None)
+    return scaffold.resolve_target(Path(repo), sidecar=lazy_tools.sidecar)
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -38,6 +45,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_neighbors(
         path: str,
         depth: int = 1,
@@ -50,21 +58,19 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
         Returns at most ``limit`` edges by default (0 = unlimited; negative is rejected).
         """
-        try:
-            return lazy_tools.get(repo).doc_neighbors(
-                path,
-                NeighborRequest(
-                    depth=depth,
-                    edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
-                    direction=direction,
-                    limit=limit,
-                ),
-            )
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        return lazy_tools.get(repo).doc_neighbors(
+            path,
+            NeighborRequest(
+                depth=depth,
+                edge_kinds=[k.value for k in edge_kinds] if edge_kinds is not None else None,
+                direction=direction,
+                limit=limit,
+            ),
+        )
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_show(
         path: str,
         body_mode: BodyMode = "none",
@@ -83,23 +89,21 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         equivalent to ``body_mode="full"`` (back-compat). Node-gating +
         path-escape safety run before any body work.
         """
-        try:
-            return lazy_tools.get(repo).get_doc(
-                path,
-                DocBodyRequest(
-                    body_mode=body_mode,
-                    heading=heading,
-                    start_line=start_line,
-                    end_line=end_line,
-                    max_chars=max_chars,
-                    include_body=include_body,
-                ),
-            )
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        return lazy_tools.get(repo).get_doc(
+            path,
+            DocBodyRequest(
+                body_mode=body_mode,
+                heading=heading,
+                start_line=start_line,
+                end_line=end_line,
+                max_chars=max_chars,
+                include_body=include_body,
+            ),
+        )
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_graph(
         format: GraphFormat = "json",
         limit: int = DEFAULT_GRAPH_LIMIT,
@@ -109,13 +113,11 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
         Bounds nodes and edges to ``limit`` by default (0 = unlimited; negative is rejected).
         """
-        try:
-            return lazy_tools.get(repo).graph(format=format, limit=limit)
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        return lazy_tools.get(repo).graph(format=format, limit=limit)
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_status(repo: str | None = None) -> McpObject:
         """Health summary with backend, embedding health, and configured search intent.
 
@@ -126,24 +128,15 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         served the most recent search on this process's ``Tools`` instance for this
         repo (``None`` before any search has run).
         """
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
-        try:
-            ready_tools, initializing = lazy_tools.get_or_initializing(repo)
-            if initializing:
-                return {
-                    "initializing": True,
-                    "operation_in_progress": True,
-                    "repo": str(ws.docs_root),
-                }
-            if ready_tools is None:
-                raise RuntimeError("cold status initialization did not publish tools")
-            return ready_tools.status()
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        ws = lazy_tools.resolve_indexable(repo)
+        ready_tools = lazy_tools.get_unless_initializing(repo)
+        if ready_tools is None:
+            return {
+                "initializing": True,
+                "operation_in_progress": True,
+                "repo": str(ws.docs_root),
+            }
+        return ready_tools.status()
 
     @mcp.tool()
     def agent_practice_docs_doctor_md(repo: str | None = None) -> McpObject:
@@ -159,12 +152,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         confirm: bool = False,
     ) -> McpObject:
         """Dry-run or create agent-practice-docs bootstrap files."""
-        # An explicit repo must be a git root itself; never fall back to the server's repo.
-        ws = (
-            lazy_tools.resolve(None)
-            if repo is None
-            else scaffold.resolve_target(Path(repo), sidecar=lazy_tools.sidecar)
-        )
+        ws = _bootstrap_target(lazy_tools, repo)
         if apply and not confirm:
             raise ValueError("context-init apply requires confirm=True")
         dirs, files = scaffold.bootstrap_context(ws.docs_root, apply=apply)
@@ -178,24 +166,19 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_reindex(
         repo: str | None = None,
         semantic: bool = False,
         health: bool = False,
     ) -> McpObject:
         """Rebuild the index from disk; lexical unless semantic=True."""
-        ws = lazy_tools.resolve(repo)
+        lazy_tools.resolve_indexable(repo)
         resolved_repo, cfg, db = repo_parts(
             repo, default=lazy_tools.repo, sidecar=lazy_tools.sidecar, create_db_parent=False
         )
-        blocked = markdown_state_preflight_payload(resolved_repo, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
         health_report = build_index_health(resolved_repo, cfg, db).to_json() if health else None
-        try:
-            result = lazy_tools.get(repo).reindex(semantic=semantic)
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        result = lazy_tools.get(repo).reindex(semantic=semantic)
         if result.get("ok") is False:
             return result
         if health_report is not None:
@@ -204,6 +187,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_check(
         strict: bool = False,
         advisory: bool = False,
@@ -216,24 +200,17 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         repo: str | None = None,
     ) -> McpObject:
         """Lifecycle/link issues with optional .agent-practice-docs baseline handling."""
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
-        try:
-            return lazy_tools.get(repo).check(
-                CheckRequest(
-                    types=types,
-                    limit=limit,
-                    strict=strict,
-                    advisory=advisory,
-                    summary=summary,
-                    baseline=BaselineUpdate(path=baseline, apply=apply, confirm=confirm),
-                )
+        lazy_tools.resolve_indexable(repo)
+        return lazy_tools.get(repo).check(
+            CheckRequest(
+                types=types,
+                limit=limit,
+                strict=strict,
+                advisory=advisory,
+                summary=summary,
+                baseline=BaselineUpdate(path=baseline, apply=apply, confirm=confirm),
             )
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        )
 
     if not all(
         callable(tool)

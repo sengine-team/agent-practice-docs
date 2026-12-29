@@ -7,7 +7,7 @@ from agent_practice_docs.core.path_safety import (
     validate_repo_relative_base,
     validate_repo_relative_path,
 )
-from agent_practice_docs.interfaces.mcp.markdown_state import MarkdownStateMcpError
+from agent_practice_docs.interfaces.mcp.markdown_state import blocked_state_as_result
 from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, run_index_tool_in_thread
 from agent_practice_docs.workflows.documents import handoff
 
@@ -15,6 +15,15 @@ if TYPE_CHECKING:
     from mcp.server.fastmcp import FastMCP
 
     from agent_practice_docs.interfaces.mcp.lazy_tools import LazyTools
+
+
+def _first_secret_per_line(text: str) -> list[McpObject]:
+    first: dict[int, McpObject] = {}
+    for hit in handoff.scan_secrets(text):
+        first.setdefault(
+            hit.line_no, {"line_no": hit.line_no, "label": hit.label, "snippet": hit.snippet}
+        )
+    return list(first.values())
 
 
 def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
@@ -90,14 +99,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         """
         resolved_repo = lazy_tools.resolve(repo).docs_root
         file_rel = validate_repo_relative_path(file)
-        text = (resolved_repo / file_rel).read_text()
-        seen: set[int] = set()
-        hits: list[McpObject] = []
-        for h in handoff.scan_secrets(text):
-            if h.line_no not in seen:
-                seen.add(h.line_no)
-                hits.append({"line_no": h.line_no, "label": h.label, "snippet": h.snippet})
-        return hits
+        return _first_secret_per_line((resolved_repo / file_rel).read_text())
 
     @mcp.tool()
     def agent_practice_docs_handoff_retire(
@@ -138,14 +140,12 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
 
     @mcp.tool()
     @run_index_tool_in_thread
+    @blocked_state_as_result
     def agent_practice_docs_list_issues(
         types: list[str] | None = None, repo: str | None = None
     ) -> list[McpObject] | McpObject:
         """List agent-practice-docs issues, optionally filtered by issue type."""
-        try:
-            return lazy_tools.get(repo).list_issues_tool(types=types)
-        except MarkdownStateMcpError as exc:
-            return exc.payload
+        return lazy_tools.get(repo).list_issues_tool(types=types)
 
     if not all(
         callable(tool)

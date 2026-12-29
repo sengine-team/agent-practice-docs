@@ -3,8 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from agent_practice_docs.core.config import load_config
-from agent_practice_docs.interfaces.mcp.markdown_state import markdown_state_preflight_payload
+from agent_practice_docs.interfaces.mcp.markdown_state import blocked_state_as_result
 from agent_practice_docs.interfaces.mcp.repo_paths import repo_parts
 from agent_practice_docs.interfaces.mcp.tool_contract import McpObject, as_mcp_object
 from agent_practice_docs.workflows.documents.migrate import build_migration_plan
@@ -26,17 +25,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
     """Register the lifecycle tools on ``mcp``."""
 
     @mcp.tool()
+    @blocked_state_as_result
     def agent_practice_docs_migrate_plan(
         ledger: str,
         types: list[str] | None = None,
         repo: str | None = None,
     ) -> McpObject:
         """Build a structured migration plan from a lifecycle ledger."""
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
+        ws = lazy_tools.resolve_indexable(repo)
         return as_mcp_object(
             build_migration_plan(repo=ws.docs_root, ledger=Path(ledger), issue_types=types)
         )
@@ -50,6 +46,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         return cast("McpObject", build_index_health(resolved_repo, cfg, db).to_json())
 
     @mcp.tool()
+    @blocked_state_as_result
     def agent_practice_docs_cleanup(
         repo: str | None = None,
         apply: bool = False,
@@ -59,11 +56,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         types: list[str] | None = None,
     ) -> McpObject:
         """Dry-run cleanup plan or apply a confirmed current plan."""
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
+        ws = lazy_tools.resolve_indexable(repo)
         plan = build_cleanup_plan(ws.docs_root, only=only, types=types)
         if not apply:
             return as_mcp_object(plan)
@@ -77,17 +70,14 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         return as_mcp_object(result)
 
     @mcp.tool()
+    @blocked_state_as_result
     def agent_practice_docs_doc_retirer_plan(
         repo: str | None = None,
         candidates: list[dict[str, object]] | None = None,
         include_stale: bool = False,
     ) -> McpObject:
         """Build a read-only document retirement plan."""
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
+        ws = lazy_tools.resolve_indexable(repo)
         service = DocRetireService(repo_root=ws.docs_root)
         return as_mcp_object(
             service.plan(
@@ -97,6 +87,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         )
 
     @mcp.tool()
+    @blocked_state_as_result
     def agent_practice_docs_doc_retirer_apply(
         repo: str | None = None,
         apply: bool = False,
@@ -108,11 +99,7 @@ def register(mcp: FastMCP, lazy_tools: LazyTools) -> None:
         """Apply a recomputed current document retirement plan after confirmation."""
         if plan_id is None:
             raise ValueError("doc-retirer apply requires plan_id")
-        ws = lazy_tools.resolve(repo)
-        cfg = load_config(ws.docs_root)
-        blocked = markdown_state_preflight_payload(ws.docs_root, cfg, is_sidecar=ws.is_sidecar)
-        if blocked is not None:
-            return blocked
+        ws = lazy_tools.resolve_indexable(repo)
         service = DocRetireService(repo_root=ws.docs_root)
         plan = service.plan(
             candidates=retirement_requests_from_json(candidates),

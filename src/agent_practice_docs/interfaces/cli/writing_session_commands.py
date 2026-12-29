@@ -5,8 +5,8 @@ from __future__ import annotations
 import enum
 import os
 import subprocess
-from pathlib import Path  # noqa: TC003  # Typer evaluates Path annotations at runtime
-from typing import TYPE_CHECKING, NoReturn
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import typer
 
@@ -49,6 +49,8 @@ from agent_practice_docs.writing.scan.git_resolve import GitLinks
 if TYPE_CHECKING:
     from agent_practice_docs.core.issues import JsonObject
 
+
+_RepoOpt = Annotated[Path | None, typer.Option("--repo")]
 
 writing_app = typer.Typer(help="Writing standard, freeze contract, and verification.")
 
@@ -105,7 +107,7 @@ class CheckFormat(enum.StrEnum):
 @writing_app.command("check")
 def writing_check(
     file: Path = typer.Argument(..., help="The Markdown file to check."),
-    repo: Path | None = typer.Option(None, "--repo"),
+    repo: _RepoOpt = None,
     format: CheckFormat = typer.Option(CheckFormat.text, "--format"),
     profile: ProfileOpt = None,
     definition_source: DefinitionSources = None,
@@ -163,7 +165,7 @@ def _session_fields(session: Session) -> dict[str, str]:
 def writing_prepare(
     file: Path = typer.Argument(..., help="The Markdown file to edit."),
     session: Path = typer.Option(..., "--session", help="The new, empty session folder."),
-    repo: Path | None = typer.Option(None, "--repo"),
+    repo: _RepoOpt = None,
     json_output: bool = typer.Option(False, "--json"),
     editable_lines: str | None = typer.Option(None, "--editable-lines", metavar="START:END"),
     protect_lines: list[str] | None = typer.Option(
@@ -260,7 +262,7 @@ def writing_link_commits(
     git_repo: Path = typer.Option(..., "--git-repo"),
     commit_url_template: str = typer.Option(..., "--commit-url-template"),
     compare_url_template: str | None = typer.Option(None, "--compare-url-template"),
-    repo: Path | None = typer.Option(None, "--repo"),
+    repo: _RepoOpt = None,
     link_source: LinkSources = None,
 ) -> None:
     """Print FILE with verified Git links added. FILE itself is not changed."""

@@ -12,7 +12,8 @@ if TYPE_CHECKING:
     from agent_practice_docs.semantic.embedding.residency import ModelHost
 
 
-def handle(message: JsonObject, host: ModelHost) -> JsonObject:
+def answer(message: JsonObject, host: ModelHost) -> JsonObject:
+    """Run the operation *message* names on *host* and return the reply."""
     op = message.get("op")
     if op == "status":
         # A pure read, safe at any poll rate: only ``ensure`` and the embed ops load the model.

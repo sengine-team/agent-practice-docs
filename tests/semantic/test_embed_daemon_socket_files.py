@@ -78,15 +78,15 @@ def test_socket_id_pins_rendezvous_across_differing_installs(
 
     # Different install layouts: no pinned id still gives one socket per machine; a pinned id
     # keeps rendezvous across them too.
-    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    monkeypatch.setattr(daemon_names, "DAEMON_MODULE_PATH", Path("/opt/a/d.py"))
     machine_a = daemon_names.socket_path()
-    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/b/d.py"))
+    monkeypatch.setattr(daemon_names, "DAEMON_MODULE_PATH", Path("/opt/b/d.py"))
     assert daemon_names.socket_path() == machine_a
 
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", "shared-owner")
     pinned_a = daemon_names.socket_path()
     assert pinned_a != machine_a
-    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    monkeypatch.setattr(daemon_names, "DAEMON_MODULE_PATH", Path("/opt/a/d.py"))
     assert daemon_names.socket_path() == pinned_a
     # A pinned id also subsumes the device policy: differing DEVICE still rendezvous (a client
     # whose policy differs is warned, not split onto a separate socket).
@@ -472,7 +472,7 @@ def test_daemon_module_path_is_the_embed_daemon_module() -> None:
     from agent_practice_docs.semantic import daemon as daemon_entry
 
     expected = Path(daemon_entry.__file__).resolve()
-    assert daemon_names.daemon_module_path() == expected
+    assert expected == daemon_names.DAEMON_MODULE_PATH
 
 
 def test_metadata_records_the_package_version(tmp_path: Path) -> None:

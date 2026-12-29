@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path  # noqa: TC003  # Typer evaluates Path annotations at runtime
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
@@ -11,6 +11,8 @@ from agent_practice_docs.semantic.daemon_client import daemon_state, readiness, 
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from agent_practice_docs.core.type_defs import JsonObject
 
 config_app = typer.Typer(help="Inspect the machine's semantic settings.")
 
@@ -42,33 +44,34 @@ def _shown_setting(key: str, value: object) -> str:
     return str(value)
 
 
+def _setting_line(key: str, entry: JsonObject) -> str:
+    origin = str(entry.get("source"))
+    if entry.get("variable"):
+        origin += f": {entry['variable']}"
+    value = entry.get("value")
+    shown = "(unset)" if value is None else _shown_setting(key, value)
+    return f"{key} = {shown}  ({origin})"
+
+
 def _settings_lines(report: Mapping[str, object]) -> list[str]:
     """Format a ``settings_report`` for people: one line per key, then socket and warnings."""
-    settings = report.get("settings")
+    settings, others, warnings = (
+        report.get(key) for key in ("settings", "other_daemons", "warnings")
+    )
     lines = [f"file = {report.get('file') or '(none)'}"]
     if is_json_object(settings):
-        for key, entry in settings.items():
-            if not is_json_object(entry):
-                continue
-            origin = str(entry.get("source"))
-            if entry.get("variable"):
-                origin += f": {entry['variable']}"
-            value = entry.get("value")
-            shown = "(unset)" if value is None else _shown_setting(key, value)
-            lines.append(f"{key} = {shown}  ({origin})")
+        lines += [_setting_line(k, entry) for k, entry in settings.items() if is_json_object(entry)]
     state = "reachable" if report.get("reachable") else "not reachable"
     lines.append(f"socket = {report.get('socket')}  ({state})")
     idle = report.get("daemon_model_idle_sec")
     if idle is not None:
         lines.append(f"daemon unload_after = {_shown_setting('unload_after', idle)}")
-    others = report.get("other_daemons")
     if is_list(others):
-        lines.extend(
+        lines += [
             f"other daemon: {other.get('socket')}" for other in others if is_json_object(other)
-        )
-    warnings = report.get("warnings")
+        ]
     if is_list(warnings):
-        lines.extend(f"warning: {warning}" for warning in warnings)
+        lines += [f"warning: {warning}" for warning in warnings]
     return lines
 
 
@@ -131,16 +134,18 @@ def _echo_then_exit(payload: Mapping[str, object], *, failed: bool) -> None:
         raise typer.Exit(code=1)
 
 
-_DAEMON_SOCKET_HELP = (
-    "Target the daemon on this socket, such as one `config show` lists under other daemons, "
-    "instead of this client's own socket."
-)
+_SocketOpt = Annotated[
+    Path | None,
+    typer.Option(
+        "--socket",
+        help="Target the daemon on this socket, such as one `config show` lists under other "
+        "daemons, instead of this client's own socket.",
+    ),
+]
 
 
 @embed_daemon_app.command("stop")
-def embed_daemon_stop(
-    socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
-) -> None:
+def embed_daemon_stop(socket_path: _SocketOpt = None) -> None:
     """Ask the running semantic daemon to shut down gracefully."""
     from agent_practice_docs.semantic.daemon_client import control
 
@@ -151,7 +156,7 @@ def embed_daemon_stop(
 @embed_daemon_app.command("kill")
 def embed_daemon_kill(
     force: bool = typer.Option(False, "--force"),
-    socket_path: Path | None = typer.Option(None, "--socket", help=_DAEMON_SOCKET_HELP),
+    socket_path: _SocketOpt = None,
 ) -> None:
     """Signal the recorded semantic daemon after validating private metadata."""
     from agent_practice_docs.semantic.daemon_client import control

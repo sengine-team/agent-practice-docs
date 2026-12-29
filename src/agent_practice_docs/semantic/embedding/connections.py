@@ -43,25 +43,29 @@ def serve_local(conn: socket.socket, host: ModelHost, expected_nonce: str | None
         return "ignored"
     if not line:
         return "ignored"
+    outcome, response = _answer_local(line, host, expected_nonce)
+    _send(conn, response)
+    return outcome
+
+
+def _answer_local(
+    line: bytes, host: ModelHost, expected_nonce: str | None
+) -> tuple[Outcome, JsonObject]:
     try:
         request = daemon_framing.json_object(json.loads(line.decode("utf-8")))
         stopping = request.get("op") == "shutdown"
         if stopping and expected_nonce is None:
             raise PermissionError("embedding daemon shutdown requires nonce")
         daemon_connect.verify_token(request.get("nonce"), expected_nonce)
-        response = requests.handle(request, host)
+        response = requests.answer(request, host)
     except PermissionError as exc:
-        _send(conn, _refusal(exc))
-        return "ignored"
+        return "ignored", _refusal(exc)
     except (ValueError, TypeError) as exc:
-        _send(conn, _refusal(exc))
-        return "served"
+        return "served", _refusal(exc)
     except Exception as exc:
         logger.exception("embed daemon: a request failed")
-        _send(conn, _refusal(exc))
-        return "served"
-    _send(conn, response)
-    return "shutdown" if stopping and response.get("ok") is True else "served"
+        return "served", _refusal(exc)
+    return "shutdown" if stopping and response.get("ok") is True else "served", response
 
 
 def serve_remote(conn: socket.socket, host: ModelHost, expected_nonce: str | None) -> Outcome:
@@ -87,7 +91,7 @@ def serve_remote(conn: socket.socket, host: ModelHost, expected_nonce: str | Non
         _refuse_remote(conn, exc, is_http=is_http)
         return "ignored"
     try:
-        response = requests.handle(request, host)
+        response = requests.answer(request, host)
     except (ValueError, TypeError) as exc:
         _refuse_remote(conn, exc, is_http=is_http)
         return "ignored"

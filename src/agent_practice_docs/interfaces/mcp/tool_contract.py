@@ -38,17 +38,23 @@ StatusFilter = list[Status]
 EdgeKindFilter = list[EdgeKind]
 
 
-def jsonify(value: object) -> object:
+def _unwrapped(value: object) -> object:
+    """Return what a model, dataclass, enum or path holds, and any other value unchanged."""
     if isinstance(value, BaseModel):
-        return jsonify(value.model_dump(mode="json"))
+        return value.model_dump(mode="json")
     if is_dataclass(value) and not isinstance(value, type):
-        return jsonify(asdict(value))
+        return asdict(value)
     if isinstance(value, Enum):
         return value.value
+    return str(value) if isinstance(value, Path) else value
+
+
+def jsonify(value: object) -> object:
+    held = _unwrapped(value)
+    if held is not value:
+        return jsonify(held)
     if isinstance(value, datetime | date):
         return value.isoformat()
-    if isinstance(value, Path):
-        return str(value)
     if isinstance(value, Mapping):
         mapping = cast("Mapping[object, object]", value)
         return {str(key): jsonify(item) for key, item in mapping.items()}

@@ -416,7 +416,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC", "0.2")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", "0")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
-    remote_daemon.clear_remote_cooldown()
+    remote_daemon.COOLDOWN_UNTIL.clear()
 
     with short_af_unix_directory() as sock_dir:
         local_sock = sock_dir / "fallback.sock"

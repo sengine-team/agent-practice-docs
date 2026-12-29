@@ -14,7 +14,7 @@ from typer.core import TyperGroup
 
 from agent_practice_docs.core.config import RepoResolutionError
 from agent_practice_docs.interfaces.cli.check_command import check
-from agent_practice_docs.interfaces.cli.common import SidecarOpt, effective_sidecar, set_cli_sidecar
+from agent_practice_docs.interfaces.cli.common import CLI_SIDECAR, SidecarOpt, effective_sidecar
 from agent_practice_docs.interfaces.cli.documents import (
     context_init,
     graph,
@@ -85,7 +85,7 @@ app = typer.Typer(
 
 @app.callback()
 def root_options(sidecar: SidecarOpt = None) -> None:
-    set_cli_sidecar(sidecar)
+    CLI_SIDECAR.set(sidecar)
 
 
 @app.command()

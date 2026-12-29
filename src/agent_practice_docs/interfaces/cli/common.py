@@ -36,15 +36,12 @@ if TYPE_CHECKING:
 # The directory a user ran the command from, when a wrapper changed directory first.
 HOST_CWD_VAR = "AGENT_PRACTICE_DOCS_HOST_CWD"
 SidecarOpt = Annotated[Path | None, typer.Option("--sidecar")]
-_CLI_SIDECAR: ContextVar[Path | None] = ContextVar("apd_cli_sidecar", default=None)
-
-
-def set_cli_sidecar(sidecar: Path | None) -> None:
-    _CLI_SIDECAR.set(sidecar)
+# The --sidecar given before the command; one given after it wins.
+CLI_SIDECAR: ContextVar[Path | None] = ContextVar("apd_cli_sidecar", default=None)
 
 
 def effective_sidecar(sidecar: Path | None = None) -> Path | None:
-    return sidecar if sidecar is not None else _CLI_SIDECAR.get()
+    return sidecar if sidecar is not None else CLI_SIDECAR.get()
 
 
 def resolve_cli_workspace(repo: Path, sidecar: Path | None = None) -> WorkspaceRoots:

@@ -33,6 +33,7 @@ class ModelIdentity:
     preprocessing: str
 
 
+# Builds the command that starts a daemon on a socket path, with an idle limit and a nonce.
 type DaemonCommandBuilder = Callable[[Path, float, str], list[str]]
 
 
@@ -48,10 +49,6 @@ class DaemonConfiguration:
     supports_rerank: bool = False
     cleanup_provider_on_stop: bool = False
     supports_embeddings: bool = True
-
-    def command_for(self, socket_path: Path, idle_ttl_sec: float, nonce: str) -> list[str]:
-        """Build the exact owner command for this configuration."""
-        return self.command_builder(socket_path, idle_ttl_sec, nonce)
 
 
 @runtime_checkable

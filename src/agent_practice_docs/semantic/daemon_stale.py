@@ -44,19 +44,24 @@ def metadata_for_stale_cleanup(path: Path) -> _MetadataState:
         return _MetadataState()
     except OSError:
         return _unsafe_metadata("could not inspect embedding daemon metadata safely", metadata_path)
-    if not daemon_ownership.is_owned_by_current_user(st_result):
-        return _unsafe_metadata(
-            "embedding daemon metadata is not owned by this user", metadata_path
-        )
+    problem = _unsafe_kind(metadata_path, st_result)
+    if problem is not None:
+        return _unsafe_metadata(problem, metadata_path)
     if stat.S_ISLNK(st_result.st_mode):
-        if _private_runtime_dir(metadata_path.parent):
-            return _MetadataState(removable=True)
-        return _unsafe_metadata(
-            "embedding daemon metadata symlink is not in a private runtime directory", metadata_path
-        )
-    if not stat.S_ISREG(st_result.st_mode):
-        return _unsafe_metadata("embedding daemon metadata is not a regular file", metadata_path)
+        return _MetadataState(removable=True)
     return _MetadataState(metadata=_complete_metadata(path), removable=True)
+
+
+def _unsafe_kind(metadata_path: Path, st_result: os.stat_result) -> str | None:
+    """Say why this metadata file may not be read or removed, or return ``None``."""
+    if not daemon_ownership.is_owned_by_current_user(st_result):
+        return "embedding daemon metadata is not owned by this user"
+    if stat.S_ISLNK(st_result.st_mode):
+        if not _private_runtime_dir(metadata_path.parent):
+            return "embedding daemon metadata symlink is not in a private runtime directory"
+    elif not stat.S_ISREG(st_result.st_mode):
+        return "embedding daemon metadata is not a regular file"
+    return None
 
 
 def _unsafe_metadata(problem: str, metadata_path: Path) -> _MetadataState:
@@ -103,7 +108,7 @@ def pid_is_alive(pid: int) -> bool:
 
 def proc_available() -> bool:
     """Whether ``/proc/<pid>/cmdline`` can be read on this system (Linux procfs)."""
-    return (PROC_ROOT / "self" / "cmdline").exists()
+    return process_command(os.getpid()) is not None
 
 
 def process_command(pid: int) -> list[str] | None:
@@ -112,7 +117,7 @@ def process_command(pid: int) -> list[str] | None:
         raw = cmdline_path.read_bytes()
     except OSError:
         return None
-    parts = [part.decode("utf-8", errors="surrogateescape") for part in raw.split(b"\0") if part]
+    parts = [part.decode("utf-8", "surrogateescape") for part in filter(None, raw.split(b"\0"))]
     return parts or None
 
 

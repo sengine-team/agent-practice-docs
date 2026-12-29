@@ -151,7 +151,7 @@ def _clear_previous_daemon(target: Path) -> None:
 
 def _spawn(target: Path, configuration: DaemonConfiguration) -> None:
     nonce = secrets.token_urlsafe(32)
-    command = configuration.command_for(target, daemon_names.idle_ttl_sec(), nonce)
+    command = configuration.command_builder(target, daemon_names.idle_ttl_sec(), nonce)
     process = subprocess.Popen(
         command,
         stdin=subprocess.DEVNULL,

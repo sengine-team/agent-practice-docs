@@ -52,7 +52,7 @@ def test_status_op_reports_state_without_synchronous_model_load(
     monkeypatch.setattr(embed, "ensure_loaded", fail_load)
     monkeypatch.setattr(embed, "_load", fail_load)
 
-    response = requests.handle({"op": "status"}, host)
+    response = requests.answer({"op": "status"}, host)
 
     assert response["ok"] is True
     result = response["result"]
@@ -79,7 +79,7 @@ def test_ensure_op_kicks_loader_without_blocking(
     monkeypatch.setattr(embed, "ensure_loaded", fail_load)
     monkeypatch.setattr(embed, "_load", fail_load)
 
-    response = requests.handle({"op": "ensure"}, host)
+    response = requests.answer({"op": "ensure"}, host)
 
     assert response["ok"] is True
     result = response["result"]
@@ -100,7 +100,7 @@ def test_default_protocol_four_configuration_rejects_experimental_rerank(
     assert configuration.supports_rerank is False
     host = make_host()
     with pytest.raises(ValueError, match="unknown embedding daemon operation"):
-        requests.handle({"op": "rerank", "query": "q", "documents": ["document"]}, host)
+        requests.answer({"op": "rerank", "query": "q", "documents": ["document"]}, host)
 
 
 def test_status_op_reports_ready_state(
@@ -114,7 +114,7 @@ def test_status_op_reports_ready_state(
     monkeypatch.setattr(embed, "model_revision", lambda: "rev-1234")
     monkeypatch.setattr(embed, "model_device", lambda: "cuda:0")
 
-    response = requests.handle({"op": "status"}, host)
+    response = requests.answer({"op": "status"}, host)
     result = response["result"]
     assert isinstance(result, dict)
     assert result["state"] == "ready"
@@ -130,7 +130,7 @@ def test_status_op_reports_error_state_with_message(
     monkeypatch.setattr(host, "start_loading", _noop_loader_start)
     monkeypatch.setattr(host, "loader_state", lambda: ("error", "model load failed: boom"))
 
-    response = requests.handle({"op": "status"}, host)
+    response = requests.answer({"op": "status"}, host)
     result = response["result"]
     assert isinstance(result, dict)
     assert result["state"] == "error"
@@ -298,7 +298,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -321,7 +321,7 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "accepted"}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.2, expected_nonce="secret"),
     )
@@ -357,7 +357,7 @@ def test_readiness_probe_does_not_stop_server(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -395,7 +395,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True, "result": "alive"}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     monkeypatch.setattr(connections, "SERVER_READ_TIMEOUT_SEC", 0.05)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.3),
@@ -429,7 +429,7 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
     def fake_handle(_message: dict[str, object], *_args: object) -> dict[str, object]:
         return {"ok": True}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -499,7 +499,7 @@ def test_serve_bounds_oversized_request_without_newline(
         handled_requests.append(message)
         return {"ok": True}
 
-    monkeypatch.setattr(requests, "handle", fake_handle)
+    monkeypatch.setattr(requests, "answer", fake_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
     )
@@ -532,7 +532,7 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
     def fail_handle(_message: dict[str, object]) -> dict[str, object]:
         raise AssertionError("shutdown without a configured nonce must not reach handler")
 
-    monkeypatch.setattr(requests, "handle", fail_handle)
+    monkeypatch.setattr(requests, "answer", fail_handle)
     thread = threading.Thread(
         target=lambda: daemon.serve(path, idle_ttl_sec=0.5),
     )

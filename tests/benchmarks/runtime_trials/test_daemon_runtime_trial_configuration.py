@@ -22,7 +22,7 @@ def test_candidate_configuration_partitions_identity_socket_and_entrypoint(
     configuration = make_configuration(tmp_path)
     daemon_configuration = configuration.daemon_configuration()
 
-    command = daemon_configuration.command_for(tmp_path / "candidate.sock", 9.0, "nonce")
+    command = daemon_configuration.command_builder(tmp_path / "candidate.sock", 9.0, "nonce")
 
     assert (
         daemon_configuration.protocol_version == trial_configuration.EXPERIMENTAL_PROTOCOL_VERSION

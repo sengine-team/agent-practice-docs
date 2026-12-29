@@ -234,7 +234,7 @@ def test_status_fields_present_at_each_state(
 
     def status_for(state: str, error: str | None) -> dict[str, object]:
         monkeypatch.setattr(host, "loader_state", lambda: (state, error))
-        response = requests.handle({"op": "status"}, host)
+        response = requests.answer({"op": "status"}, host)
         result = response["result"]
         assert isinstance(result, dict)
         return cast("dict[str, object]", result)
@@ -348,20 +348,20 @@ def test_status_poll_across_idle_window_does_not_defeat_unload(
     # Poll status hard while resident + idle-expired: it must not touch the model-idle clock.
     host._last_embed = time.monotonic() - 100.0
     for _ in range(50):
-        requests.handle({"op": "status"}, host)
+        requests.answer({"op": "status"}, host)
     assert host.unload_if_idle(1.0) is True
     assert host.loader_state()[0] == "unloaded"
     assert len(calls["unload"]) == 1
 
     # Poll status hard across the unloaded window: it must NOT re-arm a fresh load.
     for _ in range(50):
-        result = requests.handle({"op": "status"}, host)["result"]
+        result = requests.answer({"op": "status"}, host)["result"]
         assert isinstance(result, dict)
         assert result["state"] == "unloaded"
     assert len(calls["load"]) == 1
 
     # ...whereas an explicit ensure op re-arms the loader on demand.
-    requests.handle({"op": "ensure"}, host)
+    requests.answer({"op": "ensure"}, host)
     state, _error = host.wait_for_loader(5.0)
     assert state == "ready"
     assert len(calls["load"]) == 2

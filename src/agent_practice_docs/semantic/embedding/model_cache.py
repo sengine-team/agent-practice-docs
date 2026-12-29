@@ -28,26 +28,23 @@ def _shared_ai_cache_root() -> Path | None:
     return _env_path("AGENT_PRACTICE_DOCS_SHARED_AI_CACHE")
 
 
+# The variables that place the model cache, first match first, and the cache's folder below each.
+_CACHE_VARIABLES = (
+    ("AGENT_PRACTICE_DOCS_MODEL_CACHE", ""),
+    ("SENTENCE_TRANSFORMERS_HOME", ""),
+    ("HF_HUB_CACHE", ""),
+    ("HF_HOME", "hub"),
+    ("TRANSFORMERS_CACHE", ""),
+    ("AGENT_PRACTICE_DOCS_SHARED_AI_CACHE", "huggingface/hub"),
+)
+
+
 def preferred() -> Path | None:
     """The model cache the environment asks for, or ``None`` for the library default."""
-    explicit = _env_path("AGENT_PRACTICE_DOCS_MODEL_CACHE")
-    if explicit is not None:
-        return explicit
-    sentence_transformers_home = _env_path("SENTENCE_TRANSFORMERS_HOME")
-    if sentence_transformers_home is not None:
-        return sentence_transformers_home
-    hf_hub_cache = _env_path("HF_HUB_CACHE")
-    if hf_hub_cache is not None:
-        return hf_hub_cache
-    hf_home = _env_path("HF_HOME")
-    if hf_home is not None:
-        return hf_home / "hub"
-    transformers_cache = _env_path("TRANSFORMERS_CACHE")
-    if transformers_cache is not None:
-        return transformers_cache
-    shared_root = _shared_ai_cache_root()
-    if shared_root is not None:
-        return shared_root / "huggingface" / "hub"
+    for name, folder in _CACHE_VARIABLES:
+        root = _env_path(name)
+        if root is not None:
+            return root / folder
     return None
 
 

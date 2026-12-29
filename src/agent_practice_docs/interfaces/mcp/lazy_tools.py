@@ -55,6 +55,14 @@ class LazyTools:
     def resolve(self, repo: str | Path | None = None) -> WorkspaceRoots:
         return resolve_workspace(repo, sidecar=self.sidecar, default=self.repo, require_git=True)
 
+    def resolve_indexable(self, repo: str | Path | None = None) -> WorkspaceRoots:
+        """Resolve *repo*, and raise when its Markdown state blocks indexing."""
+        ws = self.resolve(repo)
+        raise_if_markdown_state_blocks_indexing(
+            ws.docs_root, load_config(ws.docs_root), is_sidecar=ws.is_sidecar
+        )
+        return ws
+
     def _claim(self, ws: WorkspaceRoots) -> Tools:
         """Return the workspace's tools, building them once; the caller holds its lock."""
         key = (ws.docs_root, ws.app_root)
@@ -82,14 +90,14 @@ class LazyTools:
         with budget_lock(self._lock_for(key)):
             return self._claim(ws)
 
-    def get_or_initializing(self, repo: str | Path | None = None) -> tuple[Tools | None, bool]:
-        """Atomically claim cold initialization or report another request is doing it."""
+    def get_unless_initializing(self, repo: str | Path | None = None) -> Tools | None:
+        """Return the tools, or ``None`` while another request is building them."""
         ws = self.resolve(repo)
         key = (ws.docs_root, ws.app_root)
         lock = self._lock_for(key)
         if not lock.acquire(blocking=False):
-            return None, True
+            return None
         try:
-            return self._claim(ws), False
+            return self._claim(ws)
         finally:
             lock.release()

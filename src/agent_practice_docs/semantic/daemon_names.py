@@ -229,6 +229,5 @@ def metadata_file_path(path: Path) -> Path:
     return path.with_name(f"{path.name}.meta")
 
 
-def daemon_module_path() -> Path:
-    """Resolved path of ``daemon.py``, the identity every daemon install is keyed on."""
-    return Path(__file__).with_name("daemon.py").resolve()
+# The identity every daemon install is keyed on.
+DAEMON_MODULE_PATH = Path(__file__).with_name("daemon.py").resolve()

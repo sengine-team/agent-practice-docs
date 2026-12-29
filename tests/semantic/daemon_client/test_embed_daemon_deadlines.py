@@ -205,7 +205,7 @@ def test_embed_query_returns_busy_within_server_busy_wait_sec_when_loader_not_re
     host = make_host()
     try:
         started = time.monotonic()
-        response = requests.handle({"op": "embed_query", "text": "hi"}, host)
+        response = requests.answer({"op": "embed_query", "text": "hi"}, host)
         elapsed = time.monotonic() - started
 
         assert response == {

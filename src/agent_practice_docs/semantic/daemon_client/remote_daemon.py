@@ -17,15 +17,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-_cooldown_until: dict[str, float] = {}
+# Remote URL to the monotonic time until which searches go straight to the local daemon.
+COOLDOWN_UNTIL: dict[str, float] = {}
 
 # Failures that say nothing about whether the remote daemon is reachable, so they never lead to
 # the local daemon.
 PASSTHROUGH_ERRORS = (search_budget.SearchDeadlineExceeded, client.DaemonRequestTooLargeError)
-
-
-def clear_remote_cooldown() -> None:
-    _cooldown_until.clear()
 
 
 def fallback_to_local_allowed(settings: SemanticSettings) -> bool:
@@ -36,7 +33,7 @@ def active_remote(settings: SemanticSettings) -> RemoteEndpoint | None:
     """Return the remote daemon, unless it just failed and the local one may stand in."""
     remote = settings.remote_endpoint.value
     if remote is None or (
-        time.monotonic() < _cooldown_until.get(remote.url, 0.0)
+        time.monotonic() < COOLDOWN_UNTIL.get(remote.url, 0.0)
         and fallback_to_local_allowed(settings)
     ):
         return None
@@ -44,13 +41,13 @@ def active_remote(settings: SemanticSettings) -> RemoteEndpoint | None:
 
 
 def mark_reachable(endpoint: RemoteEndpoint) -> None:
-    _cooldown_until.pop(endpoint.url, None)
+    COOLDOWN_UNTIL.pop(endpoint.url, None)
 
 
 def mark_unreachable(endpoint: RemoteEndpoint) -> None:
     cooldown = timeouts.remote_cooldown_sec()
     if cooldown > 0:
-        _cooldown_until[endpoint.url] = time.monotonic() + cooldown
+        COOLDOWN_UNTIL[endpoint.url] = time.monotonic() + cooldown
 
 
 def allow_fallback_after(

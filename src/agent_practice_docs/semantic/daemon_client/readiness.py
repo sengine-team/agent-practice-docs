@@ -98,21 +98,18 @@ def _poll_status_to_terminal(
 ) -> JsonObject:
     deadline = time.monotonic() + timeout_sec
     last = daemon_state.unavailable_status("semantic daemon returned no status")
-    kicked = False
+    op = "ensure"
     while True:
         try:
-            result = call("status" if kicked else "ensure", {})
+            result = call(op, {})
+            op = "status"
+            last = current = result if is_object(result) else last
         except DaemonUnavailableError as exc:
             return daemon_state.unavailable_status(str(exc))
         except DaemonBusyError as exc:
-            if time.monotonic() >= deadline:
-                return daemon_state.unavailable_status(f"semantic daemon busy: {exc}")
-        else:
-            kicked = True
-            if is_object(result):
-                last = result
-            if last.get("state") in {"ready", "error"} or time.monotonic() >= deadline:
-                return last
+            current = daemon_state.unavailable_status(f"semantic daemon busy: {exc}")
+        if current.get("state") in {"ready", "error"} or time.monotonic() >= deadline:
+            return current
         time.sleep(_STATUS_POLL_INTERVAL_SEC)
 
 

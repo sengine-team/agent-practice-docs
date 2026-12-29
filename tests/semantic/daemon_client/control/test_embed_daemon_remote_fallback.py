@@ -90,7 +90,7 @@ def _configure_remote(
     monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_ID", raising=False)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_CONNECT_TIMEOUT_SEC", "0.2")
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_REMOTE_COOLDOWN_SEC", cooldown_sec)
-    remote_daemon.clear_remote_cooldown()
+    remote_daemon.COOLDOWN_UNTIL.clear()
 
 
 def test_remote_first_uses_server_without_spawning_local(
@@ -207,7 +207,7 @@ def test_remote_cooldown_skips_reprobe_then_recovers(
     assert control.request("embed_query", {"text": "second"}) == [11.0, 1.0]
     assert remote_attempts == 1  # second call skipped remote during cooldown
 
-    remote_daemon.clear_remote_cooldown()
+    remote_daemon.COOLDOWN_UNTIL.clear()
     assert control.request("embed_query", {"text": "third"}) == [88.0, 1.0]
     assert remote_attempts == 2  # recovered to remote automatically
     assert time.monotonic() > 0

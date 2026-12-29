@@ -33,7 +33,7 @@ def running(host: ModelHost) -> Generator[None]:
     try:
         yield
     finally:
-        host.begin_shutdown()
+        host.closing.set()
         stop.set()
         for thread in threads:
             thread.join(timeout=2.0)

@@ -37,10 +37,10 @@ def test_machine_socket_ignores_install_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path))
-    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/a/d.py"))
+    monkeypatch.setattr(daemon_names, "DAEMON_MODULE_PATH", Path("/opt/a/d.py"))
     monkeypatch.setattr(daemon_names.sys, "executable", "/usr/bin/python")
     first = daemon_names.socket_path()
-    monkeypatch.setattr(daemon_names, "daemon_module_path", lambda: Path("/opt/b/d.py"))
+    monkeypatch.setattr(daemon_names, "DAEMON_MODULE_PATH", Path("/opt/b/d.py"))
     monkeypatch.setattr(daemon_names.sys, "executable", "/usr/local/bin/python")
     assert daemon_names.socket_path() == first
 

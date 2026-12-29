@@ -92,7 +92,7 @@ def write_metadata(
             "pid": pid,
             "protocol": daemon_names.PROTOCOL_VERSION,
             "socket": str(path),
-            "source": str(daemon_names.daemon_module_path()),
+            "source": str(daemon_names.DAEMON_MODULE_PATH),
             "version": version.__version__,
         }
         os.write(fd, json.dumps(payload, sort_keys=True).encode("utf-8"))

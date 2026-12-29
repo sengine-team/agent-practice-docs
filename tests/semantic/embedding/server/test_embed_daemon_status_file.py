@@ -77,7 +77,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     host = make_host()
 
     def op_result() -> dict[str, object]:
-        result = requests.handle({"op": "status"}, host)["result"]
+        result = requests.answer({"op": "status"}, host)["result"]
         assert isinstance(result, dict)
         return cast("dict[str, object]", result)
 
@@ -350,7 +350,7 @@ def test_status_file_not_resurrected_after_shutdown(
     assert status_path.exists()
 
     # Teardown begins exactly as serve()'s finally does: latch first, then unlink.
-    host.begin_shutdown()
+    host.closing.set()
     status_path.unlink()
 
     # A loader thread finishing now (e.g. a blocked load that just completed) must NOT resurrect it.

@@ -55,7 +55,8 @@ class ModelHost:
         # Serializes the load-or-encode span against the idle unload, so an unload can never
         # race a request mid-encode.
         self.model_lock = threading.Lock()
-        self._closing = threading.Event()
+        # Set when the daemon stops, so a load that finishes late cannot bring back the status file.
+        self.closing = threading.Event()
         self._last_embed: float | None = None
         self._unload_failed = False
         # Guards the four loader fields below. Not reentrant: never publish while holding it.
@@ -99,7 +100,7 @@ class ModelHost:
         return snapshot
 
     def publish_status(self) -> None:
-        if self.path is not None and not self._closing.is_set():
+        if self.path is not None and not self.closing.is_set():
             server_status.persist_status_file(
                 self.path, configuration=self.configuration, snapshot=self.snapshot
             )
@@ -120,7 +121,7 @@ class ModelHost:
         """Load the model and record the outcome; runs on the loader thread."""
         try:
             available = self.provider.ensure_loaded()
-            if self._closing.is_set():
+            if self.closing.is_set():
                 # The daemon stopped while the provider was loading. Do not publish a model
                 # whose socket is gone; free it.
                 self.provider.unload()
@@ -223,10 +224,6 @@ class ModelHost:
             self._thread = None
         self._last_embed = None
         self.publish_status()
-
-    def begin_shutdown(self) -> None:
-        """Stop publishing, so a load that finishes late cannot bring back the status file."""
-        self._closing.set()
 
     def release(self) -> None:
         """Wait for a running load, then free the model."""
