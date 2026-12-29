@@ -161,14 +161,14 @@ def _file_endpoint(path: Path, raw: str | None) -> tuple[Path | None, RemoteEndp
 
 def read_file(path: Path, environ: Mapping[str, str] | None = None) -> FileValues:
     table = _semantic_table(path)
-    mode = _parsed(path, table, "mode", _MODES.get, "shared, inproc or lexical")
-    device = _parsed(path, table, "device", DEVICES.get, "auto, cpu or cuda")
-    start = _parsed(path, table, "start", _STARTS.get, "auto or never")
+    mode: Mode | None = _parsed(path, table, "mode", _MODES.get, "shared, inproc or lexical")
+    device: Device | None = _parsed(path, table, "device", DEVICES.get, "auto, cpu or cuda")
+    start: Start | None = _parsed(path, table, "start", _STARTS.get, "auto or never")
     unload = _parsed(
         path, table, "unload_after", parse_duration, "a duration such as 90s, 15m or 2h, or never"
     )
     endpoint, remote_endpoint = _file_endpoint(path, _text(path, table, "endpoint"))
-    fallback = _parsed(path, table, "fallback", FALLBACKS.get, "local or lexical")
+    fallback: Fallback | None = _parsed(path, table, "fallback", FALLBACKS.get, "local or lexical")
     token_file = _parsed(
         path,
         table,
