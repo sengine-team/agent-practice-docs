@@ -90,31 +90,31 @@ def canonicalize_origin_remote(remote: str) -> str:
     candidate = remote.strip()
     if not candidate:
         raise MemoryIdentityError("origin remote is empty")
-    host: str
-    path: str
-    if "://" in candidate:
-        try:
-            parsed = urlsplit(candidate)
-            port = parsed.port
-        except ValueError as exc:
-            raise MemoryIdentityError("origin remote has an invalid port") from exc
-        if not parsed.hostname or not parsed.path:
-            raise MemoryIdentityError("origin remote must contain a host and repository path")
-        if parsed.query or parsed.fragment:
-            raise MemoryIdentityError("origin remote must not contain a query or fragment")
-        host = parsed.hostname.lower()
-        default_port = {"http": 80, "https": 443, "ssh": 22, "git": 9418}.get(parsed.scheme)
-        if port is not None and port != default_port:
-            host = f"{host}:{port}"
-        path = parsed.path
-    else:
-        host, path = _parse_scp_style_remote(candidate)
+    parse = _parse_url_remote if "://" in candidate else _parse_scp_style_remote
+    host, path = parse(candidate)
     normalized_path = path.lstrip("/")
     if normalized_path.lower().endswith(".git"):
         normalized_path = normalized_path[:-4]
     if not normalized_path or any(part in {"", ".", ".."} for part in normalized_path.split("/")):
         raise MemoryIdentityError("origin remote has an invalid repository path")
     return f"{host}/{normalized_path}"
+
+
+def _parse_url_remote(remote: str) -> tuple[str, str]:
+    try:
+        parsed = urlsplit(remote)
+        port = parsed.port
+    except ValueError as exc:
+        raise MemoryIdentityError("origin remote has an invalid port") from exc
+    if not parsed.hostname or not parsed.path:
+        raise MemoryIdentityError("origin remote must contain a host and repository path")
+    if parsed.query or parsed.fragment:
+        raise MemoryIdentityError("origin remote must not contain a query or fragment")
+    host = parsed.hostname.lower()
+    default_port = {"http": 80, "https": 443, "ssh": 22, "git": 9418}.get(parsed.scheme)
+    if port is not None and port != default_port:
+        host = f"{host}:{port}"
+    return host, parsed.path
 
 
 def _parse_scp_style_remote(remote: str) -> tuple[str, str]:

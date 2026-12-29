@@ -1089,9 +1089,18 @@ tests = [
 # search/ subpackage, as for semantic/. The base never imports memory-search.
 paths = [
   "src/agent_practice_docs/memory/config.py",
+  "src/agent_practice_docs/memory/config_files.py",
+  "src/agent_practice_docs/memory/config_model.py",
+  "src/agent_practice_docs/memory/config_schema.py",
+  "src/agent_practice_docs/memory/config_values.py",
+  "src/agent_practice_docs/memory/frontmatter.py",
   "src/agent_practice_docs/memory/identity.py",
+  "src/agent_practice_docs/memory/source_guard.py",
+  "src/agent_practice_docs/memory/source_model.py",
+  "src/agent_practice_docs/memory/source_reading.py",
   "src/agent_practice_docs/memory/sources.py",
   "src/agent_practice_docs/memory/state.py",
+  "src/agent_practice_docs/memory/state_files.py",
 ]
 budget_lines = 1292
 reason = "Measured 1123 nonblank lines plus 15 percent."

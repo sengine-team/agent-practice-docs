@@ -129,11 +129,9 @@ def test_private_state_accepts_a_normal_home_descendant_without_ancestor_monkeyp
 def test_readonly_state_uri_escapes_special_path_characters(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.memory import state as memory_state
+    from agent_practice_docs.memory import state_files
 
-    monkeypatch.setattr(
-        memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
-    )
+    monkeypatch.setattr(state_files, "_validate_existing_private_ancestors", _allow_temporary_state)
     directory = tmp_path / "private?#%state"
     paths = MemoryStatePaths(directory, directory / "index?#%.sqlite", directory / "index.lock")
     writer = open_memory_connection(paths, writable=True)
@@ -152,12 +150,10 @@ def test_readonly_state_uri_escapes_special_path_characters(
 @pytest.fixture
 def index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MemoryIndex:
     from agent_practice_docs.memory import config as memory_config
-    from agent_practice_docs.memory import state as memory_state
+    from agent_practice_docs.memory import state_files
 
-    monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
-    monkeypatch.setattr(
-        memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
-    )
+    monkeypatch.setattr(memory_config, "validate_existing_state_ancestors", _allow_temporary_state)
+    monkeypatch.setattr(state_files, "_validate_existing_private_ancestors", _allow_temporary_state)
     config = _config(tmp_path)
     result = MemoryIndex(config, config.profile("owner"))
     result.reindex(_FakeEmbedding())
@@ -202,12 +198,10 @@ def test_absent_index_still_rejects_default_repo_without_identity(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory import config as memory_config
-    from agent_practice_docs.memory import state as memory_state
+    from agent_practice_docs.memory import state_files
 
-    monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
-    monkeypatch.setattr(
-        memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
-    )
+    monkeypatch.setattr(memory_config, "validate_existing_state_ancestors", _allow_temporary_state)
+    monkeypatch.setattr(state_files, "_validate_existing_private_ancestors", _allow_temporary_state)
     config = _config(tmp_path)
     retrieval = MemoryRetrieval(MemoryIndex(config, config.profile("owner")), _FakeEmbedding())
 
@@ -219,12 +213,10 @@ def test_absent_index_returns_a_degraded_empty_search(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from agent_practice_docs.memory import config as memory_config
-    from agent_practice_docs.memory import state as memory_state
+    from agent_practice_docs.memory import state_files
 
-    monkeypatch.setattr(memory_config, "_validate_existing_state_ancestors", _allow_temporary_state)
-    monkeypatch.setattr(
-        memory_state, "_validate_existing_private_ancestors", _allow_temporary_state
-    )
+    monkeypatch.setattr(memory_config, "validate_existing_state_ancestors", _allow_temporary_state)
+    monkeypatch.setattr(state_files, "_validate_existing_private_ancestors", _allow_temporary_state)
     config = _config(tmp_path)
 
     result = MemoryRetrieval(MemoryIndex(config, config.profile("owner")), _FakeEmbedding()).search(

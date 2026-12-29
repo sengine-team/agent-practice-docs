@@ -175,7 +175,7 @@ def test_scan_memory_source_reports_deep_yaml_loader_recursion(tmp_path: Path) -
 def test_scan_memory_source_reports_walk_errors_as_partial_scans(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from agent_practice_docs.memory import sources as memory_sources
+    from agent_practice_docs.memory import source_reading
 
     root = tmp_path / "memory"
     root.mkdir()
@@ -191,7 +191,7 @@ def test_scan_memory_source_reports_walk_errors_as_partial_scans(
             onerror(PermissionError(13, "permission denied", str(root / "blocked")))
         return iter(())
 
-    monkeypatch.setattr(memory_sources.os, "walk", failing_walk)
+    monkeypatch.setattr(source_reading.os, "walk", failing_walk)
 
     scan = scan_memory_source(_source(root))
 
