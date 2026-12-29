@@ -437,12 +437,12 @@ def _keep_state(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _edit_edit_doc(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (repo / "docs/a.md").write_text("# Alpha\n\nnew alpha content\n")
+    (repo / "docs/a.md").write_text("# Alpha\n\nnew alpha content\n", encoding="utf-8")
 
 
 def _edit_add_doc(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     new_b = repo / "docs/b.md"
-    new_b.write_text("# Beta\n\nbeta content\n")
+    new_b.write_text("# Beta\n\nbeta content\n", encoding="utf-8")
     git_run(repo, "add", "docs/b.md")
 
 
@@ -456,12 +456,12 @@ def _edit_rename_doc(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _edit_heading_rename_dangles_md_link(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Rename "Known" → "Changed"; b.md's link to #known is now dangling
-    (repo / "docs/a.md").write_text("# Alpha\n\n## Changed\n\ncontent\n")
+    (repo / "docs/a.md").write_text("# Alpha\n\n## Changed\n\ncontent\n", encoding="utf-8")
 
 
 def _edit_add_target_resolves_dangling(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     missing = repo / "docs/missing.md"
-    missing.write_text("# Missing\n\ncontent\n")
+    missing.write_text("# Missing\n\ncontent\n", encoding="utf-8")
     git_run(repo, "add", "docs/missing.md")
 
 
@@ -469,7 +469,7 @@ def _edit_heading_rename_flips_orphan_via_nonmd_source(
     repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     # Rename "Flow" → "Process" in a.md; src/x.py is UNCHANGED
-    (repo / "docs/a.md").write_text("# Alpha\n\n## Process\n\ncontent\n")
+    (repo / "docs/a.md").write_text("# Alpha\n\n## Process\n\ncontent\n", encoding="utf-8")
 
 
 def _edit_new_nonmd_ref_source_orphan_to_non_orphan(
@@ -477,7 +477,7 @@ def _edit_new_nonmd_ref_source_orphan_to_non_orphan(
 ) -> None:
     src_dir = repo / "src"
     src_dir.mkdir(parents=True, exist_ok=True)
-    (src_dir / "x.py").write_text("# Doc: docs/a.md\nx = 1\n")
+    (src_dir / "x.py").write_text("# Doc: docs/a.md\nx = 1\n", encoding="utf-8")
     git_run(repo, "add", "src/x.py")
 
 
@@ -495,7 +495,7 @@ def _edit_same_size_same_second_doc(repo: Path, monkeypatch: pytest.MonkeyPatch)
     assert len(content_b) == len(_SAME_SIZE_DOC), (
         f"content_b len={len(content_b)} != _SAME_SIZE_DOC len={len(_SAME_SIZE_DOC)}"
     )
-    fpath.write_text(content_b)
+    fpath.write_text(content_b, encoding="utf-8")
     # Restore mtime so mtime+size signal is identical to cold build
     os.utime(fpath, (original_mtime, original_mtime))
 
@@ -507,7 +507,7 @@ def _edit_same_size_same_second_ref_source(repo: Path, monkeypatch: pytest.Monke
     assert len(source_b) == len(_SAME_SIZE_SOURCE), (
         f"source_b len={len(source_b)} != _SAME_SIZE_SOURCE len={len(_SAME_SIZE_SOURCE)}"
     )
-    fpath.write_text(source_b)
+    fpath.write_text(source_b, encoding="utf-8")
     os.utime(fpath, (original_mtime, original_mtime))
 
 
@@ -519,7 +519,7 @@ def _edit_version_bump(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _edit_git_head_change_byte_identical_file(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Add an unrelated file and commit; docs/a.md is NOT touched
-    (repo / "README.md").write_text("readme\n")
+    (repo / "README.md").write_text("readme\n", encoding="utf-8")
     git_run(repo, "add", "README.md")
     git_run(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-m", "add readme")
 
@@ -534,24 +534,25 @@ def _edit_mtime_backward(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     fpath = repo / "docs/a.md"
     original_mtime = fpath.stat().st_mtime
     earlier_mtime = original_mtime - 3600  # one hour earlier
-    fpath.write_text("# Alpha\n\nmodified content\n")
+    fpath.write_text("# Alpha\n\nmodified content\n", encoding="utf-8")
     os.utime(fpath, (earlier_mtime, earlier_mtime))
 
 
 def _edit_doc_gains_frontmatter(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     (repo / "docs/a.md").write_text(
-        "---\nStatus: active\nLast verified: 2026-01-01\n---\n# Alpha\n\nalpha content\n"
+        "---\nStatus: active\nLast verified: 2026-01-01\n---\n# Alpha\n\nalpha content\n",
+        encoding="utf-8",
     )
 
 
 def _edit_doc_loses_frontmatter(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    (repo / "docs/a.md").write_text("# Alpha\n\nalpha content\n")
+    (repo / "docs/a.md").write_text("# Alpha\n\nalpha content\n", encoding="utf-8")
 
 
 def _edit_over_budget_cache_hit(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Add b.md so there is a change to process; a.md must remain a cache hit
     new_b = repo / "docs/specs/b.md"
-    new_b.write_text("# Beta\n\nbeta content\n")
+    new_b.write_text("# Beta\n\nbeta content\n", encoding="utf-8")
     git_run(repo, "add", "docs/specs/b.md")
 
 
@@ -559,7 +560,7 @@ def _edit_dangling_source_line_cache_hit(repo: Path, monkeypatch: pytest.MonkeyP
     # Add b.md so there is a change; a.md (with dangling link on line 3) is
     # a cache hit — its source_line must be preserved
     new_b = repo / "docs/b.md"
-    new_b.write_text("# Beta\n\nbeta content\n")
+    new_b.write_text("# Beta\n\nbeta content\n", encoding="utf-8")
     git_run(repo, "add", "docs/b.md")
 
 
@@ -698,17 +699,23 @@ def test_randomized_n_edits(tmp_path: Path) -> None:
         choice = rng.choice(_edit_choices)
 
         if choice == "edit_a":
-            (repo / "docs/a.md").write_text(f"# Alpha\n\nalpha content step-{step}\n")
+            (repo / "docs/a.md").write_text(
+                f"# Alpha\n\nalpha content step-{step}\n", encoding="utf-8"
+            )
         elif choice == "edit_b":
-            (repo / "docs/b.md").write_text(f"# Beta\n\nbeta content step-{step}\n")
+            (repo / "docs/b.md").write_text(
+                f"# Beta\n\nbeta content step-{step}\n", encoding="utf-8"
+            )
         elif choice == "add_d":
             d_path = repo / "docs/d.md"
-            d_path.write_text(f"# Delta\n\ndelta content step-{step}\n")
+            d_path.write_text(f"# Delta\n\ndelta content step-{step}\n", encoding="utf-8")
             if not d_exists:
                 git_run(repo, "add", "docs/d.md")
                 d_exists = True
         elif choice == "edit_c":
-            (repo / "docs/c.md").write_text(f"# Gamma\n\nSee [Alpha](a.md). step-{step}\n")
+            (repo / "docs/c.md").write_text(
+                f"# Gamma\n\nSee [Alpha](a.md). step-{step}\n", encoding="utf-8"
+            )
 
         db_full = tmp_path / f"full_{step}.db"
         warm = build_index(repo, cfg, db_cache, BuildOptions(semantic=False, cache=True))

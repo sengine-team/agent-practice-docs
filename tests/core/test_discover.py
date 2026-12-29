@@ -250,7 +250,7 @@ def test_discover_rejects_invalid_glob_pattern(tmp_path: Path) -> None:
     _git(tmp_path, "init")
 
     with pytest.raises(ValueError, match="invalid glob pattern for include: 123"):
-        discover_docs(tmp_path, DocScope(["."], include=["**/*.md", 123]))  # type: ignore[list-item]
+        discover_docs(tmp_path, DocScope(["."], include=["**/*.md", 123]))  # type: ignore[list-item]  # bad type on purpose: must be rejected
 
     with pytest.raises(ValueError, match=r"invalid glob pattern '\*\*/\[foo'"):
         discover_docs(tmp_path, DocScope(["."], include=["**/[foo"]))
@@ -260,7 +260,7 @@ def test_discover_rejects_invalid_exclude_without_candidates(tmp_path: Path) -> 
     _git(tmp_path, "init")
 
     with pytest.raises(ValueError, match="invalid glob pattern for exclude: 123"):
-        discover_docs(tmp_path, DocScope(["."], exclude=[123]))  # type: ignore[list-item]
+        discover_docs(tmp_path, DocScope(["."], exclude=[123]))  # type: ignore[list-item]  # bad type on purpose: must be rejected
 
 
 def test_discover_normalizes_include_and_exclude_once(tmp_path: Path) -> None:
@@ -344,7 +344,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
 def test_discover_removed_extra_excludes_keyword_raises_type_error(tmp_path: Path) -> None:
     _git(tmp_path, "init")
     with pytest.raises(TypeError, match="extra_excludes"):
-        discover_docs(tmp_path, DocScope(["."]), extra_excludes=["docs/_archive/**"])  # type: ignore[call-arg]
+        discover_docs(tmp_path, DocScope(["."]), extra_excludes=["docs/_archive/**"])  # type: ignore[call-arg]  # removed keyword on purpose: must be rejected
 
 
 def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:

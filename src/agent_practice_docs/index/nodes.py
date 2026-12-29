@@ -97,6 +97,7 @@ def node_from(
     parsed: ParsedDoc,
     repo_root: Path,
     cfg: Config,
+    *,
     git_mtime_fn: Callable[[Path, str], date | None] = git_mtime,
 ) -> Node:
     block = parsed.agent_index if cfg.convention == "agent-index" else None

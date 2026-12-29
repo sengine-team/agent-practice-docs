@@ -152,7 +152,8 @@ def build_index(
     )
     check_search_budget()
     nodes = [
-        node_from(rel, loaded.parsed[rel], repo_root, config, loaded.git_mtime) for rel in rels
+        node_from(rel, loaded.parsed[rel], repo_root, config, git_mtime_fn=loaded.git_mtime)
+        for rel in rels
     ]
     ctx = LinkContext(
         repo_root,
