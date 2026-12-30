@@ -54,6 +54,7 @@ name = "just-ci"
 kind = "wall"
 command = ["just", "ci"]
 tolerance_pct = 25
+runs = 3
 reason = "Track full CI wall time. A rise only warns, because machine load moves it. Seed it when the machine is quiet."
 
 [[module]]

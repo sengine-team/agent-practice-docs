@@ -506,7 +506,7 @@ docs:
 sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
-# Time `just ci` against its recorded wall-time budget. Runs the full CI 11 times, so never call it from ci.
+# Time three full CI runs after one warmup. Keep this out of ci.
 sprawl-perf *args:
     @agent-practice-sprawl perf --no-update "$@"
 
