@@ -49,6 +49,13 @@ loose = [
   "marketplace/plugins/writing-docs/skills/write-readably/scripts/prose_scan/*.py",
 ]
 
+[[perf]]
+name = "just-ci"
+kind = "wall"
+command = ["just", "ci"]
+tolerance_pct = 25
+reason = "Track full CI wall time. A rise only warns, because machine load moves it. Seed it when the machine is quiet."
+
 [[module]]
 name = "semantic-daemon-files"
 paths = [

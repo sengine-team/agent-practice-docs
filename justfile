@@ -506,6 +506,10 @@ docs:
 sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
+# Time `just ci` against its recorded wall-time budget. Runs the full CI 11 times, so never call it from ci.
+sprawl-perf *args:
+    @agent-practice-sprawl perf --no-update "$@"
+
 # Run read-only Sprawl audit against per-language base standards and integration-point complexity.
 sprawl-audit *args:
     @agent-practice-sprawl audit "$@"
