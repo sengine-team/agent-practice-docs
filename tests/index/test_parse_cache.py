@@ -324,3 +324,53 @@ def test_malformed_json_row_returns_none(
 def test_cache_view_is_exported() -> None:
     """CacheView must be importable from parse_cache (it's part of the public API)."""
     assert CacheView is not None
+
+
+def test_warm_build_skips_unchanged_reference_sources_and_invalidates_same_size_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from agent_practice_docs.core import references
+    from agent_practice_docs.core.config import Config
+    from agent_practice_docs.index.indexer import BuildOptions, build_index
+    from tests.conftest import make_git_repo
+
+    repo = make_git_repo(
+        tmp_path,
+        {
+            "docs/a.md": "# A\n",
+            "docs/b.md": "# B\n",
+            "src/x.py": "# Doc: docs/a.md\n",
+            "src/y.py": "value = 1\n",
+        },
+    )
+    cfg = Config(roots=["docs"], reference_include=["**/*.py"], reference_exclude=[])
+    db_path = tmp_path / "idx.db"
+    scanned: list[str] = []
+    real_scan = references.scan_reference_source
+
+    def counting_scan(root: Path, rel: str) -> list[ReferenceMention]:
+        scanned.append(rel)
+        return real_scan(root, rel)
+
+    monkeypatch.setattr(references, "scan_reference_source", counting_scan)
+
+    build_index(repo, cfg, db_path, BuildOptions(semantic=False, cache=True))
+    assert sorted(scanned) == ["src/x.py", "src/y.py"]
+
+    scanned.clear()
+    warm = build_index(repo, cfg, db_path, BuildOptions(semantic=False, cache=True))
+    assert scanned == []
+    assert any(e.src == "src/x.py" and e.dst == "docs/a.md" for e in warm.graph.edges)
+
+    src_x = repo / "src/x.py"
+    orig_mtime = src_x.stat().st_mtime
+    src_x.write_text("# Doc: docs/b.md\n", encoding="utf-8")
+    os.utime(src_x, (orig_mtime, orig_mtime))
+
+    scanned.clear()
+    updated = build_index(repo, cfg, db_path, BuildOptions(semantic=False, cache=True))
+    assert scanned == ["src/x.py"]
+    assert any(e.src == "src/x.py" and e.dst == "docs/b.md" for e in updated.graph.edges)
+    assert not any(e.src == "src/x.py" and e.dst == "docs/a.md" for e in updated.graph.edges)

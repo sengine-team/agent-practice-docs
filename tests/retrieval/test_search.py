@@ -276,3 +276,52 @@ def test_search_sorts_active_hits_by_descending_score(tmp_path: Path) -> None:
     paths = [hit.path for hit in search_docs(idx, "anything")]
 
     assert paths == ["high.md", "low.md", "retired.md"]
+
+
+def test_agent_index_view_only_parses_returned_limit_hits(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from agent_practice_docs.core.parse import ParsedDoc
+    from agent_practice_docs.retrieval import search as search_mod
+
+    nodes = [
+        Node(path="low.md", title="Low", status=Status.active),
+        Node(path="high.md", title="High", status=Status.active),
+        Node(path="retired.md", title="Retired", status=Status.retired),
+    ]
+    idx = Index(
+        graph=Graph(nodes, []),
+        backend=_ScoredBackend(),
+        config=Config(roots=["docs"]),
+        repo_root=tmp_path,
+        bodies={node.path: f"# {node.title}\n" for node in nodes},
+        mtimes={},
+        reindexed_at="2026-06-24T00:00:00",
+    )
+    parsed_bodies: list[str] = []
+    real_parse = search_mod.parse_markdown
+
+    def counting_parse(body: str) -> ParsedDoc:
+        parsed_bodies.append(body)
+        return real_parse(body)
+
+    monkeypatch.setattr(search_mod, "parse_markdown", counting_parse)
+    hits = search_docs(idx, "anything", SearchOptions(limit=1, view="agent_index"))
+    assert [hit.path for hit in hits] == ["high.md"]
+    assert parsed_bodies == ["# High\n"]
+
+
+def test_snippet_matches_case_insensitively_with_regex_metacharacters(tmp_path: Path) -> None:
+    nodes = [Node(path="high.md", title="High", status=Status.active)]
+    idx = Index(
+        graph=Graph(nodes, []),
+        backend=_ScoredBackend(),
+        config=Config(roots=["docs"]),
+        repo_root=tmp_path,
+        bodies={"high.md": ("prefix " * 30) + "target C++ (v2.0) section details"},
+        mtimes={},
+        reindexed_at="2026-06-24T00:00:00",
+    )
+    hits = search_docs(idx, "c++", SearchOptions(limit=1, view="snippet", max_snippet_chars=80))
+    assert len(hits) == 1
+    assert "C++ (v2.0)" in hits[0].snippet

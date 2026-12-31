@@ -99,13 +99,11 @@ def scan_reference_source(repo_root: Path, rel: str) -> list[ReferenceMention]:
 
 def scan_file(rel: str, text: str) -> list[ReferenceMention]:
     """Extract repo-relative ``.md`` mentions from *text* (one source file)."""
-    if len(text) > _MAX_FILE_BYTES:
-        return []
-    if "\x00" in text:  # binary content
+    if len(text) > _MAX_FILE_BYTES or ".md" not in text or "\x00" in text:
         return []
     mentions: list[ReferenceMention] = []
     for lineno, line in enumerate(text.splitlines(), start=1):
-        if len(line) > _MAX_LINE_LEN:
+        if len(line) > _MAX_LINE_LEN or ".md" not in line:
             continue
         for raw in _line_candidates(line):
             mention = _to_mention(rel, raw, lineno)

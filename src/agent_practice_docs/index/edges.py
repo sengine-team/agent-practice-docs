@@ -17,7 +17,7 @@ from agent_practice_docs.index.links import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
     from pathlib import Path
 
     from agent_practice_docs.core.model import Node
@@ -157,8 +157,14 @@ def _mention_edge(
     )
 
 
-def reference_scan_edges(scan_roots: Sequence[tuple[Path, str]], ctx: LinkContext) -> list[Edge]:
+def reference_scan_edges(
+    scan_roots: Sequence[tuple[Path, str]],
+    ctx: LinkContext,
+    *,
+    mentions_fn: Callable[[Path, str], list[references.ReferenceMention]] | None = None,
+) -> list[Edge]:
     """Edges from non-document files; each scan root comes with its discovery mode."""
+    scan = mentions_fn or references.scan_reference_source
     edges: list[Edge] = []
     seen_sources: set[str] = set()
     for scan_root, scan_mode in scan_roots:
@@ -174,7 +180,7 @@ def reference_scan_edges(scan_roots: Sequence[tuple[Path, str]], ctx: LinkContex
             if ref_rel in ctx.known or ref_rel in seen_sources:
                 continue
             seen_sources.add(ref_rel)
-            mentions = references.scan_reference_source(scan_root, ref_rel)
+            mentions = scan(scan_root, ref_rel)
             found = (_mention_edge(ctx, ref_rel, mention) for mention in mentions)
             edges.extend(edge for edge in found if edge is not None)
     return edges

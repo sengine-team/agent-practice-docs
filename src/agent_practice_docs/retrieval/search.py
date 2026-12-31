@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import functools
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -56,15 +58,20 @@ def _excluded_reason(node: Node, deprioritize: set[str]) -> str | None:
     return "; ".join(reasons) or None
 
 
+@functools.lru_cache(maxsize=256)
+def _first_term_pattern(term: str) -> re.Pattern[str]:
+    return re.compile(re.escape(term), re.IGNORECASE)
+
+
 def _snippet(body: str, query: str, max_chars: int = 160) -> str:
     """Window the body around the first query term.
 
     ``max_chars`` bounds the window width; ``0`` (or negative) means unlimited
     (window runs to end of body). The default of 160 reproduces today's slice.
     """
-    lower = body.lower()
     terms = query.split()
-    pos = lower.find(terms[0].lower()) if terms else -1
+    match = _first_term_pattern(terms[0]).search(body) if terms else None
+    pos = match.start() if match is not None else -1
     start = 0 if pos < 0 else max(0, pos - 60)
     end = len(body) if max_chars <= 0 else start + max_chars
     return body[start:end].strip()
@@ -152,10 +159,12 @@ def search_docs_with_report(
             continue
         hit = _hit(index, node, score=score, reason=reason)
         hit.path = path
-        _fill_view(hit, index.bodies.get(path, ""), query, wanted)
         hits.append(hit)
     hits.sort(key=lambda h: (h.excluded_reason is not None, -h.score))
-    return hits[: wanted.limit], report
+    top = hits[: wanted.limit]
+    for hit in top:
+        _fill_view(hit, index.bodies.get(hit.path, ""), query, wanted)
+    return top, report
 
 
 def _matches(node: Node, options: SearchOptions) -> bool:

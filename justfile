@@ -306,7 +306,7 @@ typecheck: typecheck-py
 test *args:
     #!/bin/sh
     set -eu
-    exec scripts/with-build-scratch uv run pytest -q "$@"
+    exec scripts/with-build-scratch uv run pytest -q -n "${PYTEST_WORKERS:-8}" "$@"
 
 _select-tests base:
     #!/usr/bin/env bash
@@ -337,7 +337,7 @@ test-changed base="origin/master" *args:
         done <<<"$selection"
     fi
     if (( ! ${#files[@]} )); then files=(tests marketplace/tests); fi
-    exec scripts/with-build-scratch uv run pytest -q "$@" "${files[@]}"
+    exec scripts/with-build-scratch uv run pytest -q -n "${PYTEST_WORKERS:-8}" "$@" "${files[@]}"
 
 # Run pre-commit on all files; fails if any hook modified a file (exit 2 on a dirty tree).
 pre-commit-check:

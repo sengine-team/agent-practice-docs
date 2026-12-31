@@ -13,12 +13,15 @@ from agent_practice_docs.core.discover import (
     DocScope,
     discover_docs,
 )
-from agent_practice_docs.index.indexer import build_index, current_mtimes
+from agent_practice_docs.index.indexer import BuildOptions, build_index, current_mtimes
 from tests.conftest import git_run as _git
 from tests.conftest import json_list, json_object, make_git_repo
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+
+_LEXICAL = BuildOptions(semantic=False)
 
 
 class _CountingPatterns(list[str]):
@@ -71,7 +74,7 @@ def test_build_index_sees_untracked_docs_by_default(tmp_path: Path) -> None:
     (tmp_path / "docs" / "ignored.md").write_text("# Ignored\n")
 
     cfg = Config(roots=["docs"], include=["docs/**/*.md"], mode="git", reference_include=[])
-    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", _LEXICAL)
     nodes = set(idx.graph.nodes)
     assert "docs/new.md" in nodes  # untracked doc is a first-class node
     assert "docs/ignored.md" not in nodes  # gitignored stays out
@@ -85,7 +88,7 @@ def test_build_index_sees_untracked_docs_by_default(tmp_path: Path) -> None:
 
     # Opt back out: committed-state-only indexing hides the untracked doc.
     cfg_off = cfg.model_copy(update={"index_untracked": False})
-    idx_off = build_index(tmp_path, cfg_off, tmp_path / "idx_off.db")
+    idx_off = build_index(tmp_path, cfg_off, tmp_path / "idx_off.db", _LEXICAL)
     assert "docs/new.md" not in set(idx_off.graph.nodes)
 
 
@@ -335,7 +338,7 @@ def test_build_index_and_current_mtimes_use_posix_keys(
         exclude=["docs/_archive/**"],
         reference_include=[],  # this unit mocks discover_docs over a non-git dir
     )
-    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", _LEXICAL)
     assert set(idx.graph.nodes) == {"docs/legacy.md"}
     assert set(current_mtimes(tmp_path, cfg)) == {"docs/legacy.md"}
     assert seen_excludes == [["docs/_archive/**"], ["docs/_archive/**"]]
@@ -372,7 +375,7 @@ def test_current_mtimes_matches_build_index_paths(tmp_path: Path) -> None:
         include=["*.md", "docs/**/*.md"],
         exclude=["docs/_archive/**"],
     )
-    idx = build_index(tmp_path, cfg, tmp_path / "idx.db")
+    idx = build_index(tmp_path, cfg, tmp_path / "idx.db", _LEXICAL)
     assert set(idx.graph.nodes) == set(current_mtimes(tmp_path, cfg))
 
 
@@ -391,7 +394,7 @@ def test_reference_to_ignored_md_produces_no_edge(tmp_path: Path) -> None:
             "src/x.py": "# Doc: docs/ignored.md\nx = 1\n",
         },
     )
-    idx = build_index(tmp_path, Config(), tmp_path / "idx.db")
+    idx = build_index(tmp_path, Config(), tmp_path / "idx.db", _LEXICAL)
     assert "docs/ignored.md" not in idx.graph.nodes
     assert not any(e.dst == "docs/ignored.md" for e in idx.graph.edges)
     assert idx.graph.dangling() == []
@@ -406,15 +409,16 @@ def test_reference_to_excluded_md_produces_no_dangling(tmp_path: Path) -> None:
             "src/x.py": "# Doc: docs/_archive/old.md\nx = 1\n",
         },
     )
-    idx = build_index(tmp_path, Config(exclude=["docs/_archive/**"]), tmp_path / "idx.db")
+    idx = build_index(tmp_path, Config(exclude=["docs/_archive/**"]), tmp_path / "idx.db", _LEXICAL)
     assert "docs/_archive/old.md" not in idx.graph.nodes
     assert not any(e.dst == "docs/_archive/old.md" for e in idx.graph.edges)
     assert idx.graph.dangling() == []
 
 
-def test_non_md_source_not_in_find_docs(tmp_path: Path) -> None:
+def test_non_md_source_not_in_find_docs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from agent_practice_docs.interfaces.mcp.lazy_tools import build_tools
 
+    monkeypatch.setenv("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC", "1")
     make_git_repo(
         tmp_path,
         {

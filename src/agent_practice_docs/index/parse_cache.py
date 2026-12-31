@@ -39,7 +39,7 @@ logger = logging.getLogger(__name__)
 # Task 3 with the live config at build time; per-file HEAD invalidation uses
 # the per-row HEAD key in git_mtime_cache. Keeping the key config-independent
 # avoids spurious full-rebuilds when only a config value changes.
-_PARSE_SCHEMA_VERSION: int = 2
+_PARSE_SCHEMA_VERSION: int = 3
 
 _DDL_CACHE_META = "CREATE TABLE IF NOT EXISTS cache_meta (version_key TEXT NOT NULL)"
 
@@ -222,7 +222,14 @@ def write_cache(
         con.execute(_DDL_GIT_MTIME)
         con.execute(_DDL_REF_MENTIONS)
         with con:  # single atomic transaction for all DML
-            con.execute("DELETE FROM cache_meta")
+            existing_meta = con.execute("SELECT version_key FROM cache_meta LIMIT 1").fetchall()
+            tables = (
+                ("parse_cache", "git_mtime_cache", "ref_mentions", "cache_meta")
+                if not existing_meta or existing_meta[0][0] != version_key
+                else ("cache_meta",)
+            )
+            for table in tables:
+                con.execute(f"DELETE FROM {table}")
             con.execute("INSERT INTO cache_meta (version_key) VALUES (?)", (version_key,))
             con.executemany(
                 "INSERT OR REPLACE INTO parse_cache "

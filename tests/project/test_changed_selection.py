@@ -40,6 +40,7 @@ def test_changed_selection(tmp_path: Path, selection: str, expected: list[str]) 
         binary.chmod(0o700)
     env = dict(os.environ, PATH=f"{tmp_path}:{os.environ['PATH']}", SPRAWL_BIN=str(selector))
     env.pop("BUILD_SCRATCH_ROOT", None)
+    env.pop("PYTEST_WORKERS", None)
     result = subprocess.run(
         ["just", "test-changed", "master", "-x"],
         cwd=ROOT,
@@ -48,4 +49,4 @@ def test_changed_selection(tmp_path: Path, selection: str, expected: list[str]) 
         capture_output=True,
         check=True,
     )
-    assert result.stdout.splitlines() == ["run", "pytest", "-q", "-x", *expected]
+    assert result.stdout.splitlines() == ["run", "pytest", "-q", "-n", "8", "-x", *expected]

@@ -69,22 +69,22 @@ def _under_roots(rel: Path, roots: Sequence[str]) -> bool:
     return any(candidate.is_relative_to(PurePosixPath(root)) for root in roots)
 
 
-def _is_markdown_heading(line: str) -> bool:
-    return bool(re.match(r"^\s{0,3}#{1,6}(\s|$)", line))
+_MARKDOWN_HEADING_RE = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
 
 
 def _has_ignore_marker(p: Path, *, max_nonblank_lines: int = 10) -> bool:
     nonblank_count = 0
-    for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-        if not line.strip():
-            continue
-        if _is_markdown_heading(line):
-            return False
-        if IGNORE_MARKER in line:
-            return True
-        nonblank_count += 1
-        if nonblank_count >= max_nonblank_lines:
-            return False
+    with p.open(encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            if _MARKDOWN_HEADING_RE.match(line):
+                return False
+            if IGNORE_MARKER in line:
+                return True
+            nonblank_count += 1
+            if nonblank_count >= max_nonblank_lines:
+                return False
     return False
 
 
@@ -104,18 +104,22 @@ def classify_doc_candidate(
 
 
 def _classify_normalized(
-    repo_root: Path, rel: Path, scope: DocScope, check_ignore_marker: bool
+    repo_root: Path,
+    rel: Path,
+    scope: DocScope,
+    check_ignore_marker: bool,
+    *,
+    stat_out_of_scope: bool = True,
 ) -> DocCandidateClassification:
-    exists = (repo_root / rel).exists()
     under_roots = _under_roots(rel, scope.roots)
     included = bool(scope.include) and matches_any(rel.as_posix(), scope.include or ())
     excluded = is_excluded(rel, frozenset(scope.exclude or ()))
-    ignored = False
-    if check_ignore_marker and exists and under_roots and included and not excluded:
-        ignored = _has_ignore_marker(repo_root / rel)
+    eligible = under_roots and included and not excluded
+    exists = (repo_root / rel).exists() if (eligible or stat_out_of_scope) else False
+    ignored = check_ignore_marker and eligible and exists and _has_ignore_marker(repo_root / rel)
     return DocCandidateClassification(
         path=rel,
-        in_scope=under_roots and included and not excluded and not ignored,
+        in_scope=eligible and not ignored,
         exists=exists,
         included=included,
         excluded=excluded,
@@ -129,16 +133,15 @@ def discover_docs(
     normalized = _normalized(scope)
     if not normalized.include:
         return []
-
-    if mode == "git":
-        candidates = git_listed(repo_root, include_untracked)
-    else:
-        candidates = [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
-
+    candidates = (
+        git_listed(repo_root, include_untracked)
+        if mode == "git"
+        else [p.relative_to(repo_root) for p in repo_root.rglob("*") if p.is_file()]
+    )
     out: list[Path] = []
     for rel in candidates:
-        classification = _classify_normalized(repo_root, rel, normalized, check_ignore_marker=True)
-        if classification.in_scope and classification.exists:
+        c = _classify_normalized(repo_root, rel, normalized, True, stat_out_of_scope=False)
+        if c.in_scope and c.exists:
             out.append(rel)
     return sorted(out)
 

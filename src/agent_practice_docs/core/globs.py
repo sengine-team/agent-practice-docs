@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import fnmatch
+import functools
+import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -34,29 +36,52 @@ def _validate_pattern(pattern: str) -> None:
         i += 1
 
 
+_GLOB_TOKEN_RE = re.compile(r"\*|\?|\[[!^]?\]?[^\]]*\]|.", re.DOTALL)
+
+
+def _replace_token(match: re.Match[str]) -> str:
+    tok = match.group(0)
+    if tok == "*":
+        return "[^/]*"
+    if tok == "?":
+        return "[^/]"
+    if len(tok) > 1:
+        return "(?!/)" + fnmatch.translate(tok).removeprefix("(?s:").removesuffix(r")\Z")
+    return re.escape(tok)
+
+
+def _part_regex(part: str, index: int, parts: list[str]) -> str:
+    if part == "**":
+        if index == 0:
+            return "(?:[^/]+/)*"
+        return "(?:/.*)?" if index == len(parts) - 1 else "/(?:[^/]+/)*"
+    prefix = "/" if index > 0 and parts[index - 1] != "**" else ""
+    return prefix + _GLOB_TOKEN_RE.sub(_replace_token, part)
+
+
+@functools.lru_cache(maxsize=512)
+def _compile_glob(pattern: str) -> re.Pattern[str]:
+    parts = [p for p in pattern.split(PATH_SEP) if p]
+    collapsed = [p for i, p in enumerate(parts) if p != "**" or i == 0 or parts[i - 1] != "**"]
+    if not collapsed:
+        return re.compile(r"\A\Z")
+    if collapsed == ["**"]:
+        return re.compile(r"\A.*\Z", re.DOTALL)
+    body = "".join(_part_regex(p, i, collapsed) for i, p in enumerate(collapsed))
+    return re.compile(rf"\A{body}\Z", re.DOTALL)
+
+
 def _glob_match(path: str, pattern: str) -> bool:
     try:
-        path_parts = tuple(part for part in path.split(PATH_SEP) if part)
-        pattern_parts = tuple(part for part in pattern.split(PATH_SEP) if part)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
-    return _match_segments(path_parts, pattern_parts)
-
-
-def _match_segments(path_parts: tuple[str, ...], pattern_parts: tuple[str, ...]) -> bool:
-    if not pattern_parts:
-        return not path_parts
-    head, *tail_list = pattern_parts
-    tail = tuple(tail_list)
-    if head == "**":
-        return _match_segments(path_parts, tail) or (
-            bool(path_parts) and _match_segments(path_parts[1:], pattern_parts)
+        compiled = _compile_glob(pattern)
+        norm = (
+            path.strip(PATH_SEP)
+            if "//" not in path
+            else PATH_SEP.join(p for p in path.split(PATH_SEP) if p)
         )
-    return (
-        bool(path_parts)
-        and fnmatch.fnmatchcase(path_parts[0], head)
-        and _match_segments(path_parts[1:], tail)
-    )
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError(f"invalid glob pattern {pattern!r}") from exc
+    return compiled.match(norm) is not None
 
 
 def _normalize_pattern(pattern: str) -> str:

@@ -130,7 +130,7 @@ def _graph_edges(
             (root, _effective_mode(root, ctx.config.mode, allow_non_git=has_sidecar))
             for root in roots
         ]
-        edges.extend(reference_scan_edges(scans, ctx))
+        edges.extend(reference_scan_edges(scans, ctx, mentions_fn=loaded.reference_mentions))
     return edges
 
 
