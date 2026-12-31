@@ -73,26 +73,6 @@ def test_embed_query_uses_daemon_by_default(monkeypatch: pytest.MonkeyPatch) -> 
     assert calls == [("embed_query", {"text": "hello"})]
 
 
-def _semantic_inproc_available() -> bool:
-    """Detect whether the in-process semantic stack can load (requires --extra semantic)."""
-    old_mode = os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE")
-    os.environ["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
-    try:
-        from agent_practice_docs.semantic.embedding import embed
-
-        return embed.is_available(load=True)
-    finally:
-        if old_mode is None:
-            os.environ.pop("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", None)
-        else:
-            os.environ["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = old_mode
-
-
-@pytest.mark.skipif(
-    not _semantic_inproc_available()
-    and os.environ.get("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC") != "1",
-    reason="semantic extra not installed",
-)
 def test_build_index_semantic_recovers_via_daemon_shared_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -107,6 +87,10 @@ def test_build_index_semantic_recovers_via_daemon_shared_model(
     from agent_practice_docs.semantic.daemon_client import control
     from agent_practice_docs.semantic.embedding import embed
     from tests.conftest import make_git_repo, short_af_unix_directory
+    from tests.semantic.conftest import load_inproc_semantic
+
+    if not load_inproc_semantic() and os.environ.get("AGENT_PRACTICE_DOCS_REQUIRE_SEMANTIC") != "1":
+        pytest.skip("semantic extra not installed")
 
     # A short AF_UNIX runtime dir: deep pytest tmp paths exceed the ~108-char socket limit.
     with short_af_unix_directory() as runtime:

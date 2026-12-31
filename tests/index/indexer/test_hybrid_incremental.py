@@ -11,6 +11,7 @@ import pytest
 
 from agent_practice_docs.core.config import Config
 from tests.conftest import short_af_unix_directory
+from tests.semantic.conftest import load_inproc_semantic
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -166,9 +167,7 @@ def test_build_index_falls_back_when_hybrid_indexing_fails(
 
 def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
     """search_docs lifecycle/kind/level filters still work on top of hybrid results."""
-    from agent_practice_docs.semantic.embedding.embed import is_available
-
-    if not is_available():
+    if not load_inproc_semantic():
         pytest.skip("semantic extra not installed")
 
     from agent_practice_docs.index.indexer import build_index
@@ -196,9 +195,7 @@ def test_search_docs_filters_apply_on_hybrid_results(tmp_path: Path) -> None:
 
 def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> None:
     """On second build_index with same db_path, only changed chunks are re-embedded."""
-    from agent_practice_docs.semantic.embedding.embed import is_available
-
-    if not is_available():
+    if not load_inproc_semantic():
         pytest.skip("semantic extra not installed")
 
     import sqlite3
@@ -249,9 +246,7 @@ def test_incremental_reindex_only_reembeds_changed_chunks(tmp_path: Path) -> Non
 
 def test_incremental_reindex_purges_removed_heading_chunks(tmp_path: Path) -> None:
     """Removing a heading in a doc must purge the old section's chunk from chunk_meta/chunks_vec."""
-    from agent_practice_docs.semantic.embedding.embed import is_available
-
-    if not is_available():
+    if not load_inproc_semantic():
         pytest.skip("semantic extra not installed")
 
     import sqlite3

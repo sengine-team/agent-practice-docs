@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from tests.semantic.conftest import load_inproc_semantic
 from tests.semantic.embedding.embed_support import ROOT_SRC
 
 if TYPE_CHECKING:
@@ -32,18 +33,11 @@ HF_CACHE_ENV = (
 )
 
 
-def _semantic_available() -> bool:
-    old_mode = os.environ.get("AGENT_PRACTICE_DOCS_SEMANTIC_MODE")
-    os.environ["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = "inproc"
-    import agent_practice_docs.semantic.embedding.embed as m
-
-    try:
-        return m.is_available(load=True)
-    finally:
-        if old_mode is None:
-            os.environ.pop("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", None)
-        else:
-            os.environ["AGENT_PRACTICE_DOCS_SEMANTIC_MODE"] = old_mode
+@pytest.fixture
+def real_semantic_model() -> None:
+    """Load the model when the test runs, or skip without the semantic extra."""
+    if not load_inproc_semantic():
+        pytest.skip("semantic extra not installed")
 
 
 def test_embed_available_flag() -> None:
@@ -467,10 +461,7 @@ def test_legacy_transformers_cache_is_respected_when_no_hf_home(tmp_path: Path) 
     assert payload == {"cache_folder": str(transformers_cache)}
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_embed_documents_returns_1024_dim() -> None:
     import agent_practice_docs.semantic.embedding.embed as m
 
@@ -481,10 +472,7 @@ def test_embed_documents_returns_1024_dim() -> None:
         assert len(v) == 1024, f"Expected 1024 dims, got {len(v)}"
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_embed_query_returns_1024_dim() -> None:
     import agent_practice_docs.semantic.embedding.embed as m
 
@@ -493,10 +481,7 @@ def test_embed_query_returns_1024_dim() -> None:
     assert len(vec) == 1024
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_cuda_is_used_when_available() -> None:
     """Assert the model is on CUDA."""
     import agent_practice_docs.semantic.embedding.embed as m
@@ -508,10 +493,7 @@ def test_cuda_is_used_when_available() -> None:
     assert "cuda" in device_str, f"Model should be on CUDA, got: {device_str}"
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_model_revision_is_recorded() -> None:
     import agent_practice_docs.semantic.embedding.embed as m
 
@@ -532,10 +514,7 @@ def test_embed_returns_none_when_disabled(monkeypatch: pytest.MonkeyPatch) -> No
     assert m.embed_query("test") is None
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_embeddings_are_normalized() -> None:
     """bge-m3 with normalize_embeddings=True; each vec should have unit norm."""
     import math
@@ -549,10 +528,7 @@ def test_embeddings_are_normalized() -> None:
     assert abs(norm - 1.0) < 1e-3, f"Expected unit norm, got {norm}"
 
 
-@pytest.mark.skipif(
-    not _semantic_available(),
-    reason="semantic extra not installed",
-)
+@pytest.mark.usefixtures("real_semantic_model")
 def test_encode_batches_large_input(monkeypatch: pytest.MonkeyPatch) -> None:
     """Large inputs must call the model encode method more than once."""
     import agent_practice_docs.semantic.embedding.embed as m

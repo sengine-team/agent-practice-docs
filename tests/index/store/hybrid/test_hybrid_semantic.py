@@ -22,6 +22,7 @@ from agent_practice_docs.semantic import daemon_connect, daemon_framing, daemon_
 from agent_practice_docs.semantic.embedding import embed
 from tests.conftest import make_short_af_unix_directory
 from tests.index.store.hybrid.hybrid_support import vector_row_counts
+from tests.semantic.conftest import load_inproc_semantic
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -30,11 +31,9 @@ pytestmark = pytest.mark.usefixtures("reset_serving_fallback")
 
 
 def _skip_if_no_semantic() -> None:
-    from agent_practice_docs.semantic.embedding.embed import is_available
-
     if os.environ.get("AGENT_PRACTICE_DOCS_DISABLE_SEMANTIC") == "1":
         pytest.skip("real semantic model explicitly disabled")
-    if not is_available():
+    if not load_inproc_semantic():
         pytest.skip("real semantic embeddings are not available in this test process")
 
 

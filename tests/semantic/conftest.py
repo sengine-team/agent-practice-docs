@@ -20,6 +20,15 @@ if TYPE_CHECKING:
 type MakeHost = Callable[..., ModelHost]
 
 
+def load_inproc_semantic() -> bool:
+    """Load the in-process semantic model when a test needs real embeddings."""
+    from agent_practice_docs.semantic.embedding import embed
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("AGENT_PRACTICE_DOCS_SEMANTIC_MODE", "inproc")
+        return embed.is_available(load=True)
+
+
 @pytest.fixture
 def tmp_path() -> Iterator[Path]:
     """Give semantic tests a short directory so AF_UNIX socket paths fit."""

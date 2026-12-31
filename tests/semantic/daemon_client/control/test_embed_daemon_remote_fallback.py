@@ -121,7 +121,7 @@ def test_remote_first_uses_server_without_spawning_local(
     thread.start()
     assert ready.wait(timeout=5.0)
     _configure_remote(monkeypatch, tmp_path, f"tcp://127.0.0.1:{bound[0]}")
-    monkeypatch.setattr(startup.subprocess, "Popen", _forbid_spawn)
+    monkeypatch.setattr(startup, "_spawn", _forbid_spawn)
     try:
         startup.ensure_daemon()
         assert control.request("embed_query", {"text": "abc"}) == [99.0, 3.0]
