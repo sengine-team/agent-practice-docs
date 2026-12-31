@@ -34,6 +34,31 @@ def _record_loader_start(started: list[bool]) -> Callable[..., None]:
     return record
 
 
+def _start_daemon(
+    path: Path, *, idle_ttl_sec: float, expected_nonce: str | None = None
+) -> threading.Thread:
+    ready = threading.Event()
+    thread = threading.Thread(
+        target=lambda: daemon.serve(
+            path,
+            idle_ttl_sec=idle_ttl_sec,
+            expected_nonce=expected_nonce,
+            on_ready=ready.set,
+        ),
+    )
+    thread.start()
+    assert ready.wait(2.0), "embed daemon did not become ready"
+    return thread
+
+
+def _send_raw(path: Path, payload: bytes) -> dict[str, object]:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+        client.settimeout(1)
+        client.connect(str(path))
+        client.sendall(payload)
+        return json.loads(client.recv(4096).decode("utf-8"))
+
+
 def test_status_op_reports_state_without_synchronous_model_load(
     monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
@@ -297,14 +322,7 @@ def test_private_socket_is_created_with_owner_only_permissions(
         return {"ok": True}
 
     monkeypatch.setattr(requests, "answer", fake_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, idle_ttl_sec=0.05)
 
     mode = stat.S_IMODE(path.stat().st_mode)
     assert mode == 0o600
@@ -320,27 +338,12 @@ def test_serve_rejects_wrong_nonce(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         return {"ok": True, "result": "accepted"}
 
     monkeypatch.setattr(requests, "answer", fake_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.2, expected_nonce="secret"),
+    thread = _start_daemon(path, idle_ttl_sec=0.1, expected_nonce="secret")
+    response = _send_raw(
+        path, json.dumps({"op": "status", "nonce": "wrong"}).encode("utf-8") + b"\n"
     )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        client.settimeout(1)
-        client.connect(str(path))
-        client.sendall(json.dumps({"op": "status", "nonce": "wrong"}).encode("utf-8") + b"\n")
-        line = client.recv(4096)
-    finally:
-        client.close()
-
-    response = json.loads(line.decode("utf-8"))
     assert response["ok"] is False
-    assert "nonce" in response["error"]
+    assert "nonce" in str(response["error"])
 
     assert embed_client.request_once(path, {"op": "status"}, nonce="secret").result == "accepted"
     thread.join(timeout=1)
@@ -356,14 +359,7 @@ def test_readiness_probe_does_not_stop_server(
         return {"ok": True, "result": "alive"}
 
     monkeypatch.setattr(requests, "answer", fake_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, idle_ttl_sec=0.05)
 
     assert daemon_connect.can_connect(path)
     assert embed_client.request_once(path, {"op": "status"}).result == "alive"
@@ -395,14 +391,7 @@ def test_serve_stalled_client_does_not_block_accept_loop(
 
     monkeypatch.setattr(requests, "answer", fake_handle)
     monkeypatch.setattr(connections, "SERVER_READ_TIMEOUT_SEC", 0.05)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.3),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, idle_ttl_sec=0.12)
 
     stalled = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     stalled.connect(str(path))
@@ -428,27 +417,10 @@ def test_serve_drops_oversized_requests(tmp_path: Path, monkeypatch: pytest.Monk
         return {"ok": True}
 
     monkeypatch.setattr(requests, "answer", fake_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        client.settimeout(1)
-        client.connect(str(path))
-        client.sendall(b'{"op":"' + b"x" * 64 + b'"}\n')
-        line = client.recv(4096)
-    finally:
-        client.close()
-
-    response = json.loads(line.decode("utf-8"))
+    thread = _start_daemon(path, idle_ttl_sec=0.05)
+    response = _send_raw(path, b'{"op":"' + b"x" * 64 + b'"}\n')
     assert response["ok"] is False
-    assert "too large" in response["error"]
+    assert "too large" in str(response["error"])
     thread.join(timeout=1)
     assert not thread.is_alive()
 
@@ -498,14 +470,7 @@ def test_serve_bounds_oversized_request_without_newline(
         return {"ok": True}
 
     monkeypatch.setattr(requests, "answer", fake_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.05),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1.0
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, idle_ttl_sec=0.05)
 
     client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
@@ -531,27 +496,10 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
         raise AssertionError("shutdown without a configured nonce must not reach handler")
 
     monkeypatch.setattr(requests, "answer", fail_handle)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=0.5),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-
-    client = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        client.settimeout(1)
-        client.connect(str(path))
-        client.sendall(json.dumps({"op": "shutdown"}).encode("utf-8") + b"\n")
-        line = client.recv(4096)
-    finally:
-        client.close()
-
-    response = json.loads(line.decode("utf-8"))
+    thread = _start_daemon(path, idle_ttl_sec=0.05)
+    response = _send_raw(path, json.dumps({"op": "shutdown"}).encode("utf-8") + b"\n")
     assert response["ok"] is False
-    assert "shutdown requires nonce" in response["error"]
+    assert "shutdown requires nonce" in str(response["error"])
     thread.join(timeout=2)
     assert not thread.is_alive()
 
@@ -559,6 +507,7 @@ def test_shutdown_requires_nonce_even_when_server_was_started_without_one(
 def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
     server, client = socket.socketpair()
     result: list[tuple[str, float]] = []
+    done = threading.Event()
 
     def reader() -> None:
         start = time.monotonic()
@@ -567,14 +516,19 @@ def test_read_line_limited_uses_total_timeout_not_per_recv() -> None:
             result.append(("returned", time.monotonic() - start))
         except TimeoutError:
             result.append(("timed out", time.monotonic() - start))
+        finally:
+            done.set()
 
     thread = threading.Thread(target=reader)
     thread.start()
     try:
         start = time.monotonic()
-        while time.monotonic() - start < 0.15 and not result:
-            client.sendall(b"x")
-            time.sleep(0.02)
+        while time.monotonic() - start < 0.2 and not done.is_set():
+            try:
+                client.sendall(b"x")
+            except OSError:
+                break
+            done.wait(0.02)
         thread.join(timeout=0.3)
     finally:
         client.close()

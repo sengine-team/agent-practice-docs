@@ -35,13 +35,25 @@ def serve(
     expected_nonce: str | None = None,
     provider: EmbeddingProvider | None = None,
     configuration: DaemonConfiguration | None = None,
+    on_ready: Callable[[], None] | None = None,
 ) -> int:
     host = ModelHost(path, provider=provider, configuration=configuration)
-    return serve_host(host, path, idle_ttl_sec=idle_ttl_sec, expected_nonce=expected_nonce)
+    return serve_host(
+        host,
+        path,
+        idle_ttl_sec=idle_ttl_sec,
+        expected_nonce=expected_nonce,
+        on_ready=on_ready,
+    )
 
 
 def serve_host(
-    host: ModelHost, path: Path, *, idle_ttl_sec: float, expected_nonce: str | None
+    host: ModelHost,
+    path: Path,
+    *,
+    idle_ttl_sec: float,
+    expected_nonce: str | None,
+    on_ready: Callable[[], None] | None = None,
 ) -> int:
     """Serve *host*'s model on the Unix socket at *path* until shutdown or the idle limit."""
     daemon_ownership.prepare_runtime_dir(path.parent)
@@ -57,6 +69,8 @@ def serve_host(
             path.chmod(0o600)
             server.listen(16)
             with housekeeping.running(host):
+                if on_ready is not None:
+                    on_ready()
                 return _serve_loop(
                     server,
                     lambda conn: connections.serve_local(conn, host, expected_nonce),

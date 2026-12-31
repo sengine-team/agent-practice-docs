@@ -8,6 +8,7 @@ import os
 import stat
 import threading
 import time
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
 import pytest
@@ -19,8 +20,11 @@ from agent_practice_docs.semantic.embedding import housekeeping, requests, serve
 from agent_practice_docs.semantic.embedding import server as daemon
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
+    from agent_practice_docs.semantic.daemon_framing import JsonObject
+    from agent_practice_docs.semantic.provider import DaemonConfiguration
     from tests.semantic.conftest import MakeHost
 
 # The liveness fields the status file adds on top of the shared status snapshot; excluded when
@@ -43,6 +47,76 @@ def _status_snapshot_fields(body: dict[str, object]) -> dict[str, object]:
         for key, value in body.items()
         if key not in _STATUS_LIVENESS_KEYS and key != "last_embed_age_sec"
     }
+
+
+def _read_status(status_path: Path) -> dict[str, object]:
+    return cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
+
+
+def _watch_status_writes(monkeypatch: pytest.MonkeyPatch) -> threading.Condition:
+    """Notify a condition after every real ``persist_status_file`` write."""
+    written = threading.Condition()
+    real_persist = server_status.persist_status_file
+
+    def tracked_persist(
+        path: Path,
+        *,
+        configuration: DaemonConfiguration,
+        snapshot: Callable[[], JsonObject],
+    ) -> None:
+        real_persist(path, configuration=configuration, snapshot=snapshot)
+        with written:
+            written.notify_all()
+
+    monkeypatch.setattr(server_status, "persist_status_file", tracked_persist)
+    return written
+
+
+def _wait_status(
+    cond: threading.Condition,
+    status_path: Path,
+    predicate: Callable[[dict[str, object]], bool],
+    *,
+    timeout: float,
+    failure: str,
+) -> dict[str, object]:
+    body: dict[str, object] = {}
+
+    def matched() -> bool:
+        nonlocal body
+        if not status_path.exists():
+            return False
+        body = _read_status(status_path)
+        return predicate(body)
+
+    with cond:
+        assert cond.wait_for(matched, timeout=timeout), failure
+    return body
+
+
+def _start_status_daemon(
+    path: Path, *, host: object | None = None
+) -> tuple[threading.Thread, Path]:
+    daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
+    ready = threading.Event()
+
+    def run_server() -> int:
+        if host is None:
+            return daemon.serve(
+                path, idle_ttl_sec=30.0, expected_nonce="secret", on_ready=ready.set
+            )
+        return daemon.serve_host(
+            cast("daemon.ModelHost", host),
+            path,
+            idle_ttl_sec=30.0,
+            expected_nonce="secret",
+            on_ready=ready.set,
+        )
+
+    thread = threading.Thread(target=run_server, daemon=True)
+    thread.start()
+    assert ready.wait(2.0), "status file never appeared"
+    return thread, daemon_names.status_file_path(path)
 
 
 def test_status_file_tracks_loader_transitions_and_matches_status_op(
@@ -70,10 +144,7 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
     monkeypatch.setattr(embed, "last_error", lambda: "unavailable")
 
     status_path = daemon_names.status_file_path()
-
-    def read_body() -> dict[str, object]:
-        return cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
-
+    status_written = _watch_status_writes(monkeypatch)
     host = make_host()
 
     def op_result() -> dict[str, object]:
@@ -82,17 +153,17 @@ def test_status_file_tracks_loader_transitions_and_matches_status_op(
         return cast("dict[str, object]", result)
 
     def wait_for_state(state: str) -> dict[str, object]:
-        deadline = time.monotonic() + 3.0
-        while True:
-            body = read_body()
-            if body["state"] == state:
-                return body
-            assert time.monotonic() < deadline, f"status file never reached {state!r}"
-            time.sleep(0.02)
+        return _wait_status(
+            status_written,
+            status_path,
+            lambda body: body["state"] == state,
+            timeout=3.0,
+            failure=f"status file never reached {state!r}",
+        )
 
     # Initial ``idle`` (serve writes this right after listen; simulate that first write here).
     host.publish_status()
-    idle = read_body()
+    idle = _read_status(status_path)
     assert idle["state"] == "idle"
     assert idle["resident"] is False
     assert _status_snapshot_fields(idle) == _status_snapshot_fields(op_result())
@@ -141,14 +212,26 @@ def test_status_file_is_atomic_and_private(
     assert stat.S_IMODE(status_path.stat().st_mode) == 0o600
 
     stop = threading.Event()
+    enough = threading.Event()
+    barrier = threading.Barrier(4)
+    lock = threading.Lock()
     parse_errors: list[Exception] = []
-    reads = [0]
+    counts = {"writes": 0, "reads": 0}
+
+    def bump(key: str) -> None:
+        with lock:
+            counts[key] += 1
+            if counts["writes"] >= 30 and counts["reads"] >= 60:
+                enough.set()
 
     def writer() -> None:
+        barrier.wait(timeout=2.0)
         while not stop.is_set():
             host.publish_status()
+            bump("writes")
 
     def reader() -> None:
+        barrier.wait(timeout=2.0)
         while not stop.is_set():
             try:
                 text = status_path.read_text(encoding="utf-8")
@@ -158,22 +241,24 @@ def test_status_file_is_atomic_and_private(
                 continue
             try:
                 json.loads(text)
-                reads[0] += 1
             except json.JSONDecodeError as exc:  # pragma: no cover - would prove non-atomicity
                 parse_errors.append(exc)
+            else:
+                bump("reads")
 
-    threads = [threading.Thread(target=writer) for _ in range(2)]
-    threads += [threading.Thread(target=reader) for _ in range(2)]
+    threads = [threading.Thread(target=fn) for fn in (writer, writer, reader, reader)]
     for thread in threads:
         thread.start()
-    time.sleep(0.5)
-    stop.set()
-    for thread in threads:
-        thread.join(timeout=2.0)
+    try:
+        assert enough.wait(timeout=5.0), f"expected concurrent writes/reads, got {counts}"
+    finally:
+        stop.set()
+        for thread in threads:
+            thread.join(timeout=2.0)
 
     assert parse_errors == []
-    assert reads[0] > 0  # the readers actually observed complete files
-    # os.replace preserves the 0o600 temp-file mode onto the final path.
+    assert counts["reads"] >= 60
+    assert counts["writes"] >= 30
     assert stat.S_IMODE(status_path.stat().st_mode) == 0o600
 
 
@@ -181,44 +266,33 @@ def _drive_heartbeat_advance(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, model_idle_sec: str | None
 ) -> tuple[float, float, object, bool]:
     """Run a live daemon until its heartbeat advances ``written_at`` and return the readings."""
-    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.05)
+    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.02)
+    status_written = _watch_status_writes(monkeypatch)
     if model_idle_sec is None:
         monkeypatch.delenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", raising=False)
     else:
         monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", model_idle_sec)
 
     path = tmp_path / "heartbeat.sock"
-    daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
-        daemon=True,
-    )
-    thread.start()
-    status_path = daemon_names.status_file_path(path)
+    thread, status_path = _start_status_daemon(path)
     try:
-        deadline = time.monotonic() + 2.0
-        while not status_path.exists():
-            assert time.monotonic() < deadline, "status file never appeared"
-            time.sleep(0.01)
-        first = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
+        first = _read_status(status_path)
         assert first["state"] == "idle"
         w0 = first["written_at"]
         assert isinstance(w0, float)
-
-        deadline = time.monotonic() + 2.0
-        while True:
-            cur = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
-            written = cur["written_at"]
-            assert isinstance(written, float)
-            if written > w0:
-                updated_state = cur["state"]
-                break
-            assert time.monotonic() < deadline, "heartbeat did not advance written_at"
-            time.sleep(0.02)
+        updated = _wait_status(
+            status_written,
+            status_path,
+            lambda cur: isinstance(cur["written_at"], float) and cur["written_at"] > w0,
+            timeout=2.0,
+            failure="heartbeat did not advance written_at",
+        )
+        written = updated["written_at"]
+        assert isinstance(written, float)
     finally:
         embed_client.request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
         thread.join(timeout=2.0)
-    return w0, written, updated_state, thread.is_alive()
+    return w0, written, updated["state"], thread.is_alive()
 
 
 @pytest.mark.parametrize(
@@ -247,41 +321,24 @@ def test_heartbeat_is_not_stalled_by_model_lock(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
     """A long operation holding ``_model_lock`` must not stall the heartbeat into staleness."""
-    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.05)
-    # Isolate the heartbeat: no reaper (which also takes _model_lock) should be involved.
+    monkeypatch.setattr(housekeeping, "HEARTBEAT_INTERVAL_SEC", 0.02)
+    status_written = _watch_status_writes(monkeypatch)
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_MODEL_IDLE_SEC", "0")
 
     path = tmp_path / "locked.sock"
-    daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
     host = make_host(path)
-    thread = threading.Thread(
-        target=lambda: daemon.serve_host(host, path, idle_ttl_sec=30.0, expected_nonce="secret"),
-        daemon=True,
-    )
-    thread.start()
-    status_path = daemon_names.status_file_path(path)
+    thread, status_path = _start_status_daemon(path, host=host)
     try:
-        deadline = time.monotonic() + 2.0
-        while not status_path.exists():
-            assert time.monotonic() < deadline, "status file never appeared"
-            time.sleep(0.01)
-
-        # Simulate a multi-second encode holding _model_lock for many heartbeat intervals.
         with host.model_lock:
-            before = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
-            w0 = before["written_at"]
+            w0 = _read_status(status_path)["written_at"]
             assert isinstance(w0, float)
-            advanced = False
-            hold_deadline = time.monotonic() + 0.5  # ~10 heartbeat intervals
-            while time.monotonic() < hold_deadline:
-                cur = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
-                written = cur["written_at"]
-                assert isinstance(written, float)
-                if written > w0:
-                    advanced = True
-                    break
-                time.sleep(0.02)
-            assert advanced, "heartbeat stalled behind a _model_lock holder (false staleness)"
+            _wait_status(
+                status_written,
+                status_path,
+                lambda cur: isinstance(cur["written_at"], float) and cur["written_at"] > w0,
+                timeout=0.5,
+                failure="heartbeat stalled behind a _model_lock holder (false staleness)",
+            )
     finally:
         embed_client.request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
         thread.join(timeout=2.0)
@@ -291,26 +348,27 @@ def test_heartbeat_is_not_stalled_by_model_lock(
 def test_status_file_goes_stale_when_writes_stop(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, make_host: MakeHost
 ) -> None:
-    """With no further writes, ``now - written_at`` crosses STATUS_STALE_SEC in a bounded window."""
+    """With no further writes, ``now - written_at`` crosses STATUS_STALE_SEC once the clock moves."""
     monkeypatch.setenv("AGENT_PRACTICE_DOCS_EMBED_SOCKET_DIR", str(tmp_path / "runtime"))
-    # STATUS_STALE_SEC has no daemon-side reader; the observer (this test) owns the threshold.
-    monkeypatch.setattr(server_status, "STATUS_STALE_SEC", 0.3)
+    now = [1_700_000_000.0]
+    monkeypatch.setattr(server_status, "time", SimpleNamespace(time=lambda: now[0]))
 
-    # A daemon that wrote once and then died: the file is frozen at its last written_at.
     host = make_host()
     host.publish_status()
     status_path = daemon_names.status_file_path()
-    body = cast("dict[str, object]", json.loads(status_path.read_text(encoding="utf-8")))
-    written_at = body["written_at"]
+    written_at = _read_status(status_path)["written_at"]
     assert isinstance(written_at, float)
-    assert (
-        time.time() - written_at < server_status.STATUS_STALE_SEC
-    )  # fresh immediately after write
+    assert written_at == now[0]
+    assert now[0] - written_at < server_status.STATUS_STALE_SEC
 
-    deadline = time.monotonic() + server_status.STATUS_STALE_SEC * 4 + 1.0
-    while time.time() - written_at <= server_status.STATUS_STALE_SEC:
-        assert time.monotonic() < deadline, "frozen status file never read as stale"
-        time.sleep(0.02)
+    now[0] += server_status.STATUS_STALE_SEC + 0.1
+    assert _read_status(status_path)["written_at"] == written_at
+    assert now[0] - written_at > server_status.STATUS_STALE_SEC
+
+    host.publish_status()
+    refreshed_at = _read_status(status_path)["written_at"]
+    assert isinstance(refreshed_at, float)
+    assert now[0] - refreshed_at < server_status.STATUS_STALE_SEC
 
 
 def test_clean_shutdown_unlinks_status_file(
@@ -318,17 +376,7 @@ def test_clean_shutdown_unlinks_status_file(
 ) -> None:
     """A clean daemon shutdown removes the status file next to the socket."""
     path = tmp_path / "shutdown-status.sock"
-    daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
-        daemon=True,
-    )
-    thread.start()
-    status_path = daemon_names.status_file_path(path)
-    deadline = time.monotonic() + 2.0
-    while not status_path.exists():
-        assert time.monotonic() < deadline, "status file never appeared"
-        time.sleep(0.01)
+    thread, status_path = _start_status_daemon(path)
     assert status_path.exists()
 
     embed_client.request_once(path, {"op": "shutdown"}, nonce="secret", timeout_sec=1.0)
