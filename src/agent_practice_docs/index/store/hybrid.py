@@ -33,13 +33,12 @@ from agent_practice_docs.core.sqlite_budget import (
 )
 from agent_practice_docs.index.store import vector_tables
 from agent_practice_docs.index.store.backend import (
-    FTS_DOCS_DDL,
-    FTS_INSERT_SQL,
     SQLITE_BUSY_TIMEOUT_MS,
     ReportedSearch,
     RetrievalReport,
     bm25_statement,
-    fts_rows,
+    ensure_fts_table,
+    refresh_fts_docs,
 )
 from agent_practice_docs.index.store.db_health import read_semantic_index_health
 from agent_practice_docs.index.store.vector_build import (
@@ -97,14 +96,16 @@ class HybridBackend(ReportedSearch):
         self.con.enable_load_extension(False)
 
         # FTS5 table (same as SqliteFtsBackend), then chunk metadata + vec tables
-        self.con.execute(FTS_DOCS_DDL)
+        ensure_fts_table(self.con)
         vector_tables.create_tables(self.con)
 
     # ------------------------------------------------------------------
     # IndexBackend implementation
     # ------------------------------------------------------------------
 
-    def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+    def index(
+        self, nodes: list[Node], bodies: dict[str, str], *, docs_unchanged: bool = False
+    ) -> None:
         if current_budget() is None:
             self._build_lock.acquire()
         elif not self._build_lock.acquire(timeout=remaining_timeout(BUILD_DEADLINE_SEC)):
@@ -112,7 +113,7 @@ class HybridBackend(ReportedSearch):
         try:
             check_search_budget()
             if self._build_lock_path is None:
-                self._index_locked(nodes, bodies)
+                self._index_locked(nodes, bodies, docs_unchanged=docs_unchanged)
                 return
             # A separate SQLite transaction serializes processes without holding a
             # write lock on the searchable index. Never unlink this persistent file:
@@ -129,14 +130,21 @@ class HybridBackend(ReportedSearch):
                         check_search_budget()
                     raise
                 try:
-                    self._index_locked(nodes, bodies)
+                    self._index_locked(nodes, bodies, docs_unchanged=docs_unchanged)
                 finally:
                     build_lock.rollback()
         finally:
             self._build_lock.release()
 
     @classmethod
-    def for_search(cls, db_path: Path, nodes: list[Node], bodies: dict[str, str]) -> Self | None:
+    def for_search(
+        cls,
+        db_path: Path,
+        nodes: list[Node],
+        bodies: dict[str, str],
+        *,
+        docs_unchanged: bool = False,
+    ) -> Self | None:
         """Reuse compatible saved vectors while refreshing searchable text."""
         if not read_semantic_index_health(db_path).embeddings_available:
             return None
@@ -146,7 +154,7 @@ class HybridBackend(ReportedSearch):
         backend = cls(db_path)
         try:
             if not vector_tables.needs_rebuild(backend.con):
-                backend._refresh_lexical(nodes, bodies)
+                backend._refresh_lexical(nodes, bodies, docs_unchanged=docs_unchanged)
                 return backend
         except BaseException:
             backend.con.close()
@@ -154,14 +162,16 @@ class HybridBackend(ReportedSearch):
         backend.con.close()
         return None
 
-    def _refresh_lexical(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+    def _refresh_lexical(
+        self, nodes: list[Node], bodies: dict[str, str], *, docs_unchanged: bool = False
+    ) -> None:
         with self._lock:
             check_search_budget()
-            self.con.execute("DELETE FROM docs")
-            self.con.executemany(FTS_INSERT_SQL, fts_rows(nodes, bodies))
-            self.con.commit()
+            refresh_fts_docs(self.con, nodes, bodies, docs_unchanged=docs_unchanged)
 
-    def _index_locked(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+    def _index_locked(
+        self, nodes: list[Node], bodies: dict[str, str], *, docs_unchanged: bool = False
+    ) -> None:
         """Write the FTS and vector indexes.
 
         Despite the name, ``self._lock`` is no longer held for the whole
@@ -193,7 +203,7 @@ class HybridBackend(ReportedSearch):
             else {}
         )
 
-        self._refresh_lexical(nodes, bodies)
+        self._refresh_lexical(nodes, bodies, docs_unchanged=docs_unchanged)
 
         if not vector_available:
             return

@@ -101,6 +101,40 @@ def fts_rows(
     ]
 
 
+def ensure_fts_table(con: sqlite3.Connection) -> None:
+    """Create the ``docs`` FTS5 table only when it is missing from the database."""
+    if (
+        con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'docs' LIMIT 1"
+        ).fetchone()
+        is None
+    ):
+        con.execute(FTS_DOCS_DDL)
+
+
+def _fts_metadata_matches(con: sqlite3.Connection, nodes: Sequence[Node]) -> bool:
+    expected = [
+        (n.path, n.status.value if n.status else "", " ".join(n.search_terms)) for n in nodes
+    ]
+    existing = con.execute("SELECT path, status, terms FROM docs").fetchall()
+    return existing == expected
+
+
+def refresh_fts_docs(
+    con: sqlite3.Connection,
+    nodes: Sequence[Node],
+    bodies: Mapping[str, str],
+    *,
+    docs_unchanged: bool = False,
+) -> None:
+    """Replace ``docs`` rows, skipping the rewrite when documents and metadata are unchanged."""
+    if docs_unchanged and _fts_metadata_matches(con, nodes):
+        return
+    con.execute("DELETE FROM docs")
+    con.executemany(FTS_INSERT_SQL, fts_rows(nodes, bodies))
+    con.commit()
+
+
 def fts5_available() -> bool:
     con = sqlite3.connect(":memory:")
     try:
@@ -150,7 +184,7 @@ class SqliteFtsBackend(ReportedSearch):
             str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000, check_same_thread=False
         )
         try:
-            self.con.execute(FTS_DOCS_DDL)
+            ensure_fts_table(self.con)
         except BaseException:
             self.con.close()
             raise
@@ -159,14 +193,11 @@ class SqliteFtsBackend(ReportedSearch):
         with self._lock:
             self.con.close()
 
-    def index(self, nodes: list[Node], bodies: dict[str, str]) -> None:
+    def index(
+        self, nodes: list[Node], bodies: dict[str, str], *, docs_unchanged: bool = False
+    ) -> None:
         with self._lock:
-            self.con.execute("DELETE FROM docs")
-            self.con.executemany(
-                FTS_INSERT_SQL,
-                fts_rows(nodes, bodies),
-            )
-            self.con.commit()
+            refresh_fts_docs(self.con, nodes, bodies, docs_unchanged=docs_unchanged)
 
     @override
     def _search_locked(

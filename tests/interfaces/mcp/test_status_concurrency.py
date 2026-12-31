@@ -38,48 +38,53 @@ def test_agent_practice_docs_search_does_not_block_the_mcp_event_loop(
 ) -> None:
     """A slow search leaves the event loop free for an independent status request."""
     import asyncio
-    import time
 
     from agent_practice_docs.interfaces.mcp import build_server
     from agent_practice_docs.interfaces.mcp.state import Tools
+    from agent_practice_docs.semantic.embedding import embed
 
     repo = _repo(tmp_path)
     mcp = build_server(repo)
     asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     original_find_docs = Tools.find_docs
+    search_entered = threading.Event()
+    release_search = threading.Event()
 
     def slow_find_docs(
         self: Tools,
         query: str,
         options: SearchOptions | None = None,
     ) -> McpObject:
-        time.sleep(0.2)
+        search_entered.set()
+        assert release_search.wait(timeout=5.0)
         return original_find_docs(
             self,
             query,
             options,
         )
 
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: False)
     monkeypatch.setattr(Tools, "find_docs", slow_find_docs)
 
     async def call_tools() -> object:
-        started = time.monotonic()
         search_task = asyncio.create_task(
             mcp.call_tool("agent_practice_docs_search", {"repo": str(repo), "query": "reader"})
         )
-        await asyncio.sleep(0.02)
-        status_task = asyncio.create_task(
-            mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)})
-        )
-        graph_task = asyncio.create_task(
-            mcp.call_tool("agent_practice_docs_graph", {"repo": str(repo)})
-        )
-        await asyncio.sleep(0.02)
-        assert time.monotonic() - started < 0.1
-        status = await status_task
-        await graph_task
-        await search_task
-        return status
+        try:
+            await asyncio.wait_for(asyncio.to_thread(search_entered.wait), timeout=5.0)
+            status = await asyncio.wait_for(
+                mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}),
+                timeout=5.0,
+            )
+            await asyncio.wait_for(
+                mcp.call_tool("agent_practice_docs_graph", {"repo": str(repo)}),
+                timeout=5.0,
+            )
+            assert not search_task.done()
+            return status
+        finally:
+            release_search.set()
+            await search_task
 
     status = asyncio.run(call_tools())
 
@@ -91,7 +96,6 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
 ) -> None:
     """Status does not wait for a warm search that is executing its query under the lock."""
     import asyncio
-    import time
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.state as server_state
@@ -100,6 +104,7 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
     mcp = server.build_server(repo)
     asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     entered = threading.Event()
+    release = threading.Event()
     lexical_index = server_lazy_tools.build_tools(repo).index
     original_build_index = server_state.build_index
     original_search = server_state.search_docs_with_report
@@ -116,26 +121,30 @@ def test_agent_practice_docs_status_returns_snapshot_while_search_holds_reposito
         index: Index, query: str, options: SearchOptions | None = None
     ) -> tuple[list[SearchHit], RetrievalReport]:
         entered.set()
-        time.sleep(0.2)
+        assert release.wait(timeout=5.0)
         return original_search(index, query, options)
 
     monkeypatch.setattr(server_state, "build_index", bind_semantic_build)
     monkeypatch.setattr(server_state, "search_docs_with_report", slow_search)
 
-    async def search_then_status() -> tuple[object, float]:
+    async def search_then_status() -> object:
         search = asyncio.create_task(
             mcp.call_tool("agent_practice_docs_search", {"repo": str(repo), "query": "reader"})
         )
-        await asyncio.wait_for(asyncio.to_thread(entered.wait), timeout=0.5)
-        started = time.monotonic()
-        status = await mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)})
-        elapsed = time.monotonic() - started
-        await search
-        return status, elapsed
+        try:
+            await asyncio.wait_for(asyncio.to_thread(entered.wait), timeout=5.0)
+            status = await asyncio.wait_for(
+                mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}),
+                timeout=5.0,
+            )
+            assert not search.done()
+            return status
+        finally:
+            release.set()
+            await search
 
-    status, elapsed = asyncio.run(search_then_status())
+    status = asyncio.run(search_then_status())
 
-    assert elapsed < 0.1
     assert _mcp_object(status)["operation_in_progress"] is True
 
 
@@ -259,6 +268,7 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.state as server_state
+    from agent_practice_docs.semantic.embedding import embed
 
     repo = _repo(tmp_path)
     mcp = server.build_server(repo)
@@ -271,6 +281,7 @@ def test_cold_status_returns_initializing_while_search_builds_tools(
         assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: False)
     monkeypatch.setattr(server_lazy_tools, "build_tools", slow_build_tools)
 
     async def search_then_status() -> tuple[object, float]:
@@ -303,6 +314,7 @@ def test_cold_initialization_is_scoped_to_its_repository(
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.state as server_state
+    from agent_practice_docs.semantic.embedding import embed
 
     repo_a_path = tmp_path / "repo-a"
     repo_b_path = tmp_path / "repo-b"
@@ -323,6 +335,7 @@ def test_cold_initialization_is_scoped_to_its_repository(
             assert finish_initialization.wait(timeout=1.0)
         return original_build_tools(repo_path, semantic=semantic)
 
+    monkeypatch.setattr(embed, "is_available", lambda *, load=False: False)
     monkeypatch.setattr(server_lazy_tools, "build_tools", slow_repo_a_build)
 
     async def initialize_a_and_check_b() -> tuple[object, object]:

@@ -6,15 +6,19 @@ once src/agent_practice_docs/index/parse_cache.py is implemented.
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import date
 from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.core import references
+from agent_practice_docs.core.config import Config
 from agent_practice_docs.core.model import Node, Status
 from agent_practice_docs.core.parse import ParsedDoc, ParsedHeading, ParsedLink
 from agent_practice_docs.core.references import ReferenceMention
+from agent_practice_docs.index.indexer import BuildOptions, build_index
 from agent_practice_docs.index.parse_cache import (
     CacheView,
     GitMtimeRow,
@@ -25,13 +29,12 @@ from agent_practice_docs.index.parse_cache import (
     write_cache,
 )
 from agent_practice_docs.index.store.backend import SqliteFtsBackend
+from tests.conftest import git_run, make_git_repo
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-# ---------------------------------------------------------------------------
 # Shared rich fixtures
-# ---------------------------------------------------------------------------
 
 # A full ParsedDoc with every non-trivial field populated.
 _FULL_DOC = ParsedDoc(
@@ -109,9 +112,7 @@ def _write_one(
     )
 
 
-# ---------------------------------------------------------------------------
 # parse_for round-trip and miss cases
-# ---------------------------------------------------------------------------
 
 
 def test_parse_for_round_trips_full_doc(tmp_path: Path) -> None:
@@ -148,9 +149,7 @@ def test_parse_for_none_on_absent_path(tmp_path: Path) -> None:
     assert view.parse_for("docs/nonexistent.md", _SIGNAL, _HASH) is None
 
 
-# ---------------------------------------------------------------------------
 # git_mtime_for round-trip and miss cases
-# ---------------------------------------------------------------------------
 
 
 def test_git_mtime_for_round_trips_date(tmp_path: Path) -> None:
@@ -170,9 +169,7 @@ def test_git_mtime_for_none_on_head_mismatch(tmp_path: Path) -> None:
     assert view.git_mtime_for(_PATH, "different_head_sha") is None
 
 
-# ---------------------------------------------------------------------------
 # mentions_for round-trip and miss cases
-# ---------------------------------------------------------------------------
 
 
 def test_mentions_for_round_trips(tmp_path: Path) -> None:
@@ -200,9 +197,7 @@ def test_mentions_for_none_on_hash_mismatch(tmp_path: Path) -> None:
     assert view.mentions_for(_SRC, _SIGNAL, "wrong_hash") is None
 
 
-# ---------------------------------------------------------------------------
 # load_cache failure modes
-# ---------------------------------------------------------------------------
 
 
 def test_version_key_mismatch_returns_none(tmp_path: Path) -> None:
@@ -235,9 +230,7 @@ def test_a_row_with_unexpected_json_returns_none(tmp_path: Path, data: str) -> N
     assert load_cache(db_path, current_version_key()) is None
 
 
-# ---------------------------------------------------------------------------
 # Additive coexistence: cache tables must not disturb existing FTS tables
-# ---------------------------------------------------------------------------
 
 
 def test_additive_coexistence(tmp_path: Path) -> None:
@@ -272,9 +265,7 @@ def test_additive_coexistence(tmp_path: Path) -> None:
     assert result == _FULL_DOC
 
 
-# ---------------------------------------------------------------------------
 # Malformed JSON rows in a valid SQLite DB
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -316,9 +307,7 @@ def test_malformed_json_row_returns_none(
     assert result is None, f"Expected None for case '{label}' but got {result!r}"
 
 
-# ---------------------------------------------------------------------------
 # CacheView type is exported (import smoke)
-# ---------------------------------------------------------------------------
 
 
 def test_cache_view_is_exported() -> None:
@@ -329,13 +318,6 @@ def test_cache_view_is_exported() -> None:
 def test_warm_build_skips_unchanged_reference_sources_and_invalidates_same_size_edit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import os
-
-    from agent_practice_docs.core import references
-    from agent_practice_docs.core.config import Config
-    from agent_practice_docs.index.indexer import BuildOptions, build_index
-    from tests.conftest import make_git_repo
-
     repo = make_git_repo(
         tmp_path,
         {
@@ -374,3 +356,53 @@ def test_warm_build_skips_unchanged_reference_sources_and_invalidates_same_size_
     assert scanned == ["src/x.py"]
     assert any(e.src == "src/x.py" and e.dst == "docs/b.md" for e in updated.graph.edges)
     assert not any(e.src == "src/x.py" and e.dst == "docs/a.md" for e in updated.graph.edges)
+
+
+def test_warm_unchanged_build_performs_zero_sqlite_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docs = {"docs/a.md": "# A\n\n## Agent Index\n- **Status:** active\n", "docs/b.md": "# B\n"}
+    repo, db = make_git_repo(tmp_path, docs), tmp_path / "idx.db"
+    cfg = Config(roots=["docs"], reference_include=[], reference_exclude=[])
+    opts, real_connect = BuildOptions(semantic=False, cache=True), sqlite3.connect
+    writes: list[str] = []
+    dml = ("INSERT", "UPDATE", "DELETE", "CREATE", "DROP")
+
+    def tracing_connect(
+        database: str | Path,
+        timeout: float = 5.0,
+        *,
+        check_same_thread: bool = True,
+        uri: bool = False,
+        factory: type[sqlite3.Connection] = sqlite3.Connection,
+    ) -> sqlite3.Connection:
+        con = real_connect(
+            database, timeout=timeout, check_same_thread=check_same_thread, uri=uri, factory=factory
+        )
+        con.set_trace_callback(
+            lambda sql: writes.append(sql) if sql.lstrip().upper().startswith(dml) else None
+        )
+        return con
+
+    monkeypatch.setattr(sqlite3, "connect", tracing_connect)
+    build_index(repo, cfg, db, opts).close()
+    assert writes
+    writes.clear()
+    warm = build_index(repo, cfg, db, opts)
+    assert writes == []
+    assert [p for p, _ in warm.backend.search("A", ["active"], 5)] == ["docs/a.md"]
+    warm.close()
+    no_conv = Config(roots=["docs"], convention="none", reference_include=[], reference_exclude=[])
+    flipped = build_index(repo, no_conv, db, opts)
+    assert any("DELETE FROM docs" in s for s in writes)
+    assert not flipped.backend.search("A", ["active"], 5)
+    flipped.close()
+    git_run(repo, "rm", "docs/b.md")
+    writes.clear()
+    after_del = build_index(repo, cfg, db, opts)
+    assert any("DELETE FROM docs" in s for s in writes)
+    assert not after_del.backend.search("B", None, 5)
+    after_del.close()
+    writes.clear()
+    build_index(repo, cfg, db, opts).close()
+    assert writes == []

@@ -36,6 +36,8 @@ class LoadedDocs:
     parse_rows: list[ParseRow] = field(default_factory=list["ParseRow"])
     git_mtime_rows: list[GitMtimeRow] = field(default_factory=list["GitMtimeRow"])
     mentions_rows: list[MentionsRow] = field(default_factory=list["MentionsRow"])
+    deleted_paths: tuple[str, ...] = ()
+    docs_changed: bool = True
 
     def git_mtime(self, root: Path, rel: str) -> date | None:
         """The last commit date of *rel*, from the cache when this build keeps one."""
@@ -81,19 +83,25 @@ class LoadedDocs:
     def write_cache(self, db_path: Path) -> None:
         if not self.caching:
             return
-        if self.view is not None and not (
-            self.parse_rows or self.git_mtime_rows or self.mentions_rows
-        ):
+        has_rows = bool(self.parse_rows or self.git_mtime_rows or self.mentions_rows)
+        if self.view is not None and not has_rows and not self.deleted_paths:
             return
-        from agent_practice_docs.index.parse_cache import current_version_key, write_cache
-
-        write_cache(
-            db_path,
-            current_version_key(),
-            self.parse_rows,
-            self.git_mtime_rows,
-            self.mentions_rows,
+        from agent_practice_docs.index.parse_cache import (
+            current_version_key,
+            prune_parse_cache,
+            write_cache,
         )
+
+        if self.view is None or has_rows:
+            write_cache(
+                db_path,
+                current_version_key(),
+                self.parse_rows,
+                self.git_mtime_rows,
+                self.mentions_rows,
+            )
+        if self.deleted_paths:
+            prune_parse_cache(db_path, self.deleted_paths)
 
 
 def _git_head(repo_root: Path) -> str:
@@ -136,6 +144,9 @@ def load_cached_documents(repo_root: Path, rels: Sequence[str], db_path: Path) -
             loaded.parse_rows.append(
                 ParseRow(path=rel, signal=signal, content_hash=content_hash, doc=parsed)
             )
+    if view is not None:
+        loaded.deleted_paths = tuple(sorted(view.parsed_paths() - set(rels)))
+        loaded.docs_changed = bool(loaded.parse_rows or loaded.deleted_paths)
     return loaded
 
 

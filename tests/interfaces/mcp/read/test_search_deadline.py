@@ -57,7 +57,7 @@ def test_agent_practice_docs_search_deadline_returns_current_lexical_filtered_re
         return original_build_index(repo_root, config, db_path, options)
 
     monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 6.0)
-    monkeypatch.setattr(server_helpers, "MCP_SEARCH_LEXICAL_RESERVE_SEC", 5.5)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_LEXICAL_RESERVE_SEC", 5.95)
     monkeypatch.setattr(server_state, "build_index", slow_semantic_build)
 
     started = time.monotonic()
@@ -139,7 +139,6 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
 ) -> None:
     """One non-cooperative worker cannot delay or multiply same-repository searches."""
     import asyncio
-    import time
 
     import agent_practice_docs.interfaces.mcp as server
     import agent_practice_docs.interfaces.mcp.search_deadline as server_helpers
@@ -149,6 +148,8 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
     mcp = server.build_server(repo)
     asyncio.run(mcp.call_tool("agent_practice_docs_status", {"repo": str(repo)}))
     calls = 0
+    release_worker = threading.Event()
+    worker_done = threading.Event()
 
     def uncooperative_find_docs(
         self: server_state.Tools,
@@ -158,23 +159,30 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
         del self, query, options
         nonlocal calls
         calls += 1
-        time.sleep(0.2)
-        return {"retrieval": {"backend": "hybrid", "degraded": False}, "results": []}
+        try:
+            release_worker.wait(timeout=5.0)
+            return {"retrieval": {"backend": "hybrid", "degraded": False}, "results": []}
+        finally:
+            worker_done.set()
 
-    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.05)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.02)
     monkeypatch.setattr(server_state.Tools, "find_docs", uncooperative_find_docs)
 
-    async def search_twice() -> tuple[object, object, float]:
-        started = time.monotonic()
-        first = await mcp.call_tool(
-            "agent_practice_docs_search", {"repo": str(repo), "query": "reader"}
-        )
-        second = await mcp.call_tool(
-            "agent_practice_docs_search", {"repo": str(repo), "query": "reader"}
-        )
-        return first, second, time.monotonic() - started
+    async def search_twice() -> tuple[object, object]:
+        try:
+            first = await mcp.call_tool(
+                "agent_practice_docs_search", {"repo": str(repo), "query": "reader"}
+            )
+            second = await mcp.call_tool(
+                "agent_practice_docs_search", {"repo": str(repo), "query": "reader"}
+            )
+            assert not worker_done.is_set()
+            return first, second
+        finally:
+            release_worker.set()
 
-    first, second, elapsed = asyncio.run(search_twice())
+    first, second = asyncio.run(search_twice())
+    assert worker_done.wait(timeout=5.0)
 
     for raw in (first, second):
         envelope = _mcp_object(raw)
@@ -183,7 +191,6 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
             "semantic refresh still in progress"
         )
     assert calls == 1
-    assert elapsed < 0.18
 
 
 def test_same_mcp_instance_recovers_after_deadline_fallback(

@@ -48,24 +48,26 @@ def _index_backend(
     db_path: Path,
     nodes: list[Node],
     bodies: dict[str, str],
+    options: BuildOptions,
     *,
-    semantic: bool,
-    build_vectors: bool,
+    docs_unchanged: bool = False,
 ) -> IndexBackend:
-    if semantic:
+    if options.semantic:
         from agent_practice_docs.semantic.embedding import embed
 
         try:
             from agent_practice_docs.index.store.hybrid import HybridBackend
 
-            if not build_vectors:
-                saved = HybridBackend.for_search(db_path, nodes, bodies)
+            if not options.build_vectors:
+                saved = HybridBackend.for_search(
+                    db_path, nodes, bodies, docs_unchanged=docs_unchanged
+                )
                 if saved is not None:
                     return saved
             elif embed.is_available(load=True):
                 check_search_budget()
                 hybrid = HybridBackend(db_path)
-                hybrid.index(nodes, bodies)
+                hybrid.index(nodes, bodies, docs_unchanged=docs_unchanged)
                 return hybrid
         except (embed.SemanticDaemonError, SearchDeadlineExceeded):
             raise
@@ -75,7 +77,7 @@ def _index_backend(
             )
 
     lexical = SqliteFtsBackend(db_path)
-    lexical.index(nodes, bodies)
+    lexical.index(nodes, bodies, docs_unchanged=docs_unchanged)
     return lexical
 
 
@@ -167,8 +169,8 @@ def build_index(
         db_path,
         nodes,
         loaded.bodies,
-        semantic=options.semantic,
-        build_vectors=options.build_vectors,
+        options,
+        docs_unchanged=not loaded.docs_changed,
     )
     # Write the parse and git-mtime cache AFTER the FTS commit so there is no
     # lock contention (the backend's index() call commits before returning).

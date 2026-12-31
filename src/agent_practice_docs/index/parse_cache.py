@@ -121,6 +121,10 @@ class CacheView:
         self._git_mtime = git_mtime
         self._mentions = mentions
 
+    def parsed_paths(self) -> frozenset[str]:
+        """Return the document paths currently stored in ``parse_cache``."""
+        return frozenset(self._parse)
+
     def parse_for(self, path: str, signal: float, content_hash: str) -> ParsedDoc | None:
         """Return the cached ``ParsedDoc`` only when BOTH signal and hash match."""
         row = self._parse.get(path)
@@ -199,6 +203,50 @@ def load_cache(db_path: Path, version_key: str) -> CacheView | None:
         return None
 
 
+def _write_cache_rows(
+    con: sqlite3.Connection,
+    parse_rows: Sequence[ParseRow],
+    git_mtime_rows: Sequence[GitMtimeRow],
+    mentions_rows: Sequence[MentionsRow],
+) -> None:
+    if parse_rows:
+        con.executemany(
+            "INSERT OR REPLACE INTO parse_cache "
+            "(path, signal, content_hash, data) VALUES (?, ?, ?, ?)",
+            [(r.path, r.signal, r.content_hash, doc_to_json(r.doc)) for r in parse_rows],
+        )
+    if git_mtime_rows:
+        con.executemany(
+            "INSERT OR REPLACE INTO git_mtime_cache (path, head, mtime) VALUES (?, ?, ?)",
+            [(r.path, r.head, r.mtime.isoformat()) for r in git_mtime_rows],
+        )
+    if mentions_rows:
+        con.executemany(
+            "INSERT OR REPLACE INTO ref_mentions "
+            "(src, signal, content_hash, data) VALUES (?, ?, ?, ?)",
+            [
+                (r.src, r.signal, r.content_hash, mentions_to_json(r.mentions))
+                for r in mentions_rows
+            ],
+        )
+
+
+def prune_parse_cache(db_path: Path, deleted_paths: Sequence[str]) -> None:
+    """Remove deleted document paths from ``parse_cache``."""
+    if not deleted_paths:
+        return
+    con = sqlite3.connect(str(db_path), timeout=SQLITE_BUSY_TIMEOUT_MS / 1000)
+    con.execute(f"PRAGMA busy_timeout = {SQLITE_BUSY_TIMEOUT_MS}")
+    try:
+        with con:
+            con.executemany(
+                "DELETE FROM parse_cache WHERE path = ?",
+                [(path,) for path in deleted_paths],
+            )
+    finally:
+        con.close()
+
+
 def write_cache(
     db_path: Path,
     version_key: str,
@@ -221,32 +269,15 @@ def write_cache(
         con.execute(_DDL_PARSE_CACHE)
         con.execute(_DDL_GIT_MTIME)
         con.execute(_DDL_REF_MENTIONS)
+        existing_meta = con.execute("SELECT version_key FROM cache_meta LIMIT 1").fetchall()
+        meta_matches = bool(existing_meta) and existing_meta[0][0] == version_key
+        if meta_matches and not (parse_rows or git_mtime_rows or mentions_rows):
+            return
         with con:  # single atomic transaction for all DML
-            existing_meta = con.execute("SELECT version_key FROM cache_meta LIMIT 1").fetchall()
-            tables = (
-                ("parse_cache", "git_mtime_cache", "ref_mentions", "cache_meta")
-                if not existing_meta or existing_meta[0][0] != version_key
-                else ("cache_meta",)
-            )
-            for table in tables:
-                con.execute(f"DELETE FROM {table}")
-            con.execute("INSERT INTO cache_meta (version_key) VALUES (?)", (version_key,))
-            con.executemany(
-                "INSERT OR REPLACE INTO parse_cache "
-                "(path, signal, content_hash, data) VALUES (?, ?, ?, ?)",
-                [(r.path, r.signal, r.content_hash, doc_to_json(r.doc)) for r in parse_rows],
-            )
-            con.executemany(
-                "INSERT OR REPLACE INTO git_mtime_cache (path, head, mtime) VALUES (?, ?, ?)",
-                [(r.path, r.head, r.mtime.isoformat()) for r in git_mtime_rows],
-            )
-            con.executemany(
-                "INSERT OR REPLACE INTO ref_mentions "
-                "(src, signal, content_hash, data) VALUES (?, ?, ?, ?)",
-                [
-                    (r.src, r.signal, r.content_hash, mentions_to_json(r.mentions))
-                    for r in mentions_rows
-                ],
-            )
+            if not meta_matches:
+                for table in ("parse_cache", "git_mtime_cache", "ref_mentions", "cache_meta"):
+                    con.execute(f"DELETE FROM {table}")
+                con.execute("INSERT INTO cache_meta (version_key) VALUES (?)", (version_key,))
+            _write_cache_rows(con, parse_rows, git_mtime_rows, mentions_rows)
     finally:
         con.close()
