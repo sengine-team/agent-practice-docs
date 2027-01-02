@@ -308,6 +308,23 @@ test *args:
     set -eu
     exec scripts/with-build-scratch uv run pytest -q -n "${PYTEST_WORKERS:-8}" "$@"
 
+# Run static test-suite audit (monolithic files, sleep flakiness, and test hazards).
+test-audit *args:
+    #!/bin/sh
+    set -eu
+    command -v audit-tests >/dev/null || { echo "install audit-tests" >&2; exit 1; }
+    has_path=0
+    for arg in "$@"; do
+        case "$arg" in
+            -*) ;;
+            *) [ -e "$arg" ] && has_path=1 ;;
+        esac
+    done
+    if [ "$has_path" -eq 1 ]; then
+        exec audit-tests "$@"
+    fi
+    exec audit-tests "$@" tests
+
 _select-tests base:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -491,8 +508,8 @@ release-check: ci-core repo-ref-check mcp-startup-smoke-repo release-source-chec
 ci-core: pre-commit-check test plugin-check mcp-startup-smoke semantic-smoke build
 
 # Full local gate: format and lint checks, ci-core on build scratch without pre-commit's second
-# ruff run, then both repository checks.
-ci: format-check lint && docs sprawl
+# ruff run, then docs, sprawl, and the fast deterministic count perf budget.
+ci: format-check lint && docs sprawl sprawl-perf-ci
     SKIP="ruff-check,ruff-format${SKIP:+,$SKIP}" scripts/with-build-scratch "{{ just_executable() }}" ci-core
 
 # Run pre-commit plus the core CI gates.
@@ -506,7 +523,11 @@ docs:
 sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
-# Time three full CI runs after one warmup. Keep this out of ci.
+# Run fast deterministic count performance budgets (wired into ci; keeps wall budgets out).
+sprawl-perf-ci:
+    @agent-practice-sprawl perf --no-update --name index-work
+
+# Run Sprawl performance budgets (default includes just-ci wall time; keep wall budgets out of ci).
 sprawl-perf *args:
     @agent-practice-sprawl perf --no-update "$@"
 

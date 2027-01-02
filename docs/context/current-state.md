@@ -33,8 +33,8 @@ Level: I1
   [engine overview](../architecture/agent-practice-docs-engine.md#package-layers)
   lists the layers, and the
   [user manual](../user-manual.md#upgrading-to-the-layered-package-layout) lists what
-  changes on upgrade. [`src/agent_practice_docs/cli.py`](../../src/agent_practice_docs/cli.py)
-  is a shim for 0.14.1 console scripts, due for removal in 0.16.0.
+  changes on upgrade. The temporary 0.14.1 console-script shim (`cli.py`) has been
+  removed; all installs use `agent_practice_docs.interfaces.cli:app`.
 - **The source checkout also supports** sidecar workspaces for CLI and MCP, bounded
   graph exports, local installs from built runtimes, and remote daemon transport with
   local fallback. The [user manual](../user-manual.md) describes them.

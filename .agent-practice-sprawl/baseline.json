@@ -20,12 +20,6 @@
       }
     },
     "arch-dead-shim": {
-      "src/agent_practice_docs/cli.py::<module>": {
-        "accepted": "2026-12-02",
-        "expires": "2027-03-11",
-        "reason": "console-script shim for stale 0.14.1 installs; nothing imports it by design; remove in 0.16",
-        "value": 1
-      },
       "src/agent_practice_docs/semantic/control.py::<module>": {
         "accepted": "2026-12-01",
         "expires": "2027-03-11",
@@ -104,9 +98,6 @@
       },
       "interfaces-mcp::clusters": {
         "value": 1
-      },
-      "legacy-cli::clusters": {
-        "value": 0
       },
       "memory-search::clusters": {
         "value": 1
@@ -223,6 +214,9 @@
         "value": 0
       },
       "tests-package-boundary::clusters": {
+        "value": 0
+      },
+      "tests-perf::clusters": {
         "value": 0
       },
       "tests-project::clusters": {
@@ -378,9 +372,6 @@
       "interfaces-cli::cli": {
         "value": 34
       },
-      "legacy-cli::export": {
-        "value": 1
-      },
       "semantic-daemon-client::export": {
         "value": 1
       },
@@ -404,6 +395,53 @@
       }
     },
     "module-weight": {},
+    "perf": {
+      "index-work.cold.parse_markdown": {
+        "value": 250
+      },
+      "index-work.cold.reference_scans": {
+        "value": 25
+      },
+      "index-work.cold.sqlite_queries": {
+        "value": 1075
+      },
+      "index-work.cold.sqlite_reads": {
+        "value": 2
+      },
+      "index-work.cold.sqlite_writes": {
+        "value": 531
+      },
+      "index-work.edit_one.parse_markdown": {
+        "value": 1
+      },
+      "index-work.edit_one.reference_scans": {
+        "value": 0
+      },
+      "index-work.edit_one.sqlite_queries": {
+        "value": 1573
+      },
+      "index-work.edit_one.sqlite_reads": {
+        "value": 8
+      },
+      "index-work.edit_one.sqlite_writes": {
+        "value": 252
+      },
+      "index-work.warm.parse_markdown": {
+        "value": 0
+      },
+      "index-work.warm.reference_scans": {
+        "value": 0
+      },
+      "index-work.warm.sqlite_queries": {
+        "value": 12
+      },
+      "index-work.warm.sqlite_reads": {
+        "value": 7
+      },
+      "index-work.warm.sqlite_writes": {
+        "value": 0
+      }
+    },
     "private-access": {
       "tests-writing-edit -> core: agent_practice_docs.core.version.__version__": {
         "value": 1
