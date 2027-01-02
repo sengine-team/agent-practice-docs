@@ -1,11 +1,10 @@
 ---
 name: pickup-handoff
 description: >
-  Use at the START of a session to resume prior work from the most recent open
-  handoff in docs/handoff/ — reads it, checks what changed in the repo since it
-  was written (commit drift + moved/deleted pointers), summarizes, and continues.
-  Use when told to "pick up", "resume", "continue where we left off", or resume a
-  named handoff scope/worktree.
+  Use at the START of a session to resume prior work from the latest open
+  docs/handoff/ file ("pick up", "resume", "continue where we left off"),
+  checking commit drift and moved pointers first. Not for agent-ops
+  inter-division handoffs (use oversee).
 ---
 
 # pickup-handoff

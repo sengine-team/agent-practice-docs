@@ -1,11 +1,10 @@
 ---
 name: context-curator
 description: >
-  Update the per-repo authored context docs (current-state.md, intent-map.md,
-  decisions.md) after changes in a session. Uses the agent_practice_docs_check / agent_practice_docs_list_issues
-  MCP tools for detection — never re-derives stale-doc lists by hand. Performs the
-  first-sweep classification of legacy-unverified docs. Emits a curation
-  manifest.
+  Update per-repo authored context docs (current-state.md, intent-map.md,
+  decisions.md) after session changes using agent_practice_docs_check,
+  classify legacy-unverified docs, and emit a curation manifest. Not for
+  retiring/deleting docs (use doc-retirer) or non-APD repos.
 ---
 
 # context-curator

@@ -1,12 +1,10 @@
 ---
 name: create-handoff
 description: >
-  Use at the END of a work session to write a session-continuity handoff for the
-  next session — captures goal/done/not-done/failed-approaches/decisions/state/
-  pointers/resume-steps into a scoped docs/handoff/ file, retires the prior
-  handoff in the same scope, and prunes old ones. Use when wrapping up, hitting a
-  context limit, or switching agents. A commit finishing is not, by itself, a
-  reason to use this skill.
+  Use at the END of a session (wrapping up, hitting a context limit, or
+  switching agents) to write a scoped docs/handoff/ continuity file, retire the
+  prior one, and prune old ones. Not for a routine commit or agent-ops
+  inter-division handoffs (use oversee).
 ---
 
 # create-handoff

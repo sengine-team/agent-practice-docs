@@ -1,10 +1,10 @@
 ---
 name: superpowers-adapter
 description: >
-  Adapter skill that wires the Superpowers skill suite into the agent-practice-docs
-  workflow. Enforces path overrides, runs a context preflight before task
-  actions, and runs a governance postflight (status-reconciler + doc-retirer +
-  context-curator + agent-practice-docs check) after Superpowers verification steps complete.
+  Adapter skill wiring Superpowers workflows into an agent-practice-docs repo
+  (path overrides, context preflight, and postflight governance checks). Not
+  for repos without Superpowers or repos that have not adopted
+  agent-practice-docs.
 ---
 
 # superpowers-adapter

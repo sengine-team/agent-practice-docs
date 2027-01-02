@@ -1,11 +1,10 @@
 ---
 name: write-readably
 description: >
-  Create new reader-facing prose to the shared readability standard. Use before writing Markdown
-  documentation, a spec or design, implementation plan, runbook, findings or review report,
-  summary, explanation, or substantial assistant prose. Durable documents receive lightweight
-  substantive review, author revision, and a final independent readability pass. Code-only work
-  and short conversational responses do not require this workflow.
+  Create new reader-facing prose to the shared readability standard (Markdown
+  documentation, spec, implementation plan, runbook, findings report, summary,
+  explanation, or substantial assistant prose). Not for code-only work, short
+  chat replies, or polishing existing drafts (use edit-for-readability).
 ---
 
 # Write readably

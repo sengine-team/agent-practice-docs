@@ -1,14 +1,9 @@
 ---
 name: edit-for-readability
 description: >
-  Rewrite the prose of a target you already have against the shared readability rule, so the main
-  point comes first, headings are descriptive, each paragraph carries one idea, and sentences stay
-  short and active, while preserving every fact. The target can be a file on disk, text pasted into
-  the prompt, or a draft already produced in the conversation. Use to make a document or draft
-  readable, edit or polish prose, tighten wording, or re-apply the readability standard to something
-  already written.
-  Rewrites prose only; leaves code, diagrams, and citation identifiers unchanged. Does not write new
-  documentation, restructure code, or review the underlying work.
+  Rewrite existing prose (a file, pasted text, or draft) to the shared
+  readability standard while preserving every fact, code fence, diagram, and
+  citation ID. Not for authoring new docs (use write-readably) or code edits.
 ---
 
 # Edit for Readability
@@ -36,7 +31,7 @@ session's flagship model.
 - **Prose only.** The editor rewrites prose regions and leaves code fences, diagram bodies, rendered
   markup, and citation identifiers (`A1`, `[F5]`, and the like) unchanged.
   When the editor adds a link the brief offered, the citation ID stays literally inside the label,
-  as in `[F9, the compliance bridge](...)`.
+  as in a link labeled `F9, the compliance bridge`.
 - **Reserve the LLM rewrite for long-form prose.** Run `writing_engine.py check <file> --format json`
   first. Short structured operational docs (`docs/features/*.md` walkthroughs, runbooks, checklists,
   templates, and files with a high code/table ratio) report `readability_editor.status: "skip"`

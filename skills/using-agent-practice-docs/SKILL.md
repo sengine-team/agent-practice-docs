@@ -1,6 +1,6 @@
 ---
 name: using-agent-practice-docs
-description: Use when starting work in a repo containing AGENT-PRACTICE-DOCS.md or agent-practice-docs.toml, when the user mentions agent-practice-docs, when doing docs/specs/plans/context/retrieval/governance work, or before creating or editing any Markdown (.md) file.
+description: Use when starting work in a repo containing AGENT-PRACTICE-DOCS.md or agent-practice-docs.toml (docs, specs, plans, context, retrieval, governance), or when the user mentions agent-practice-docs. Not for arbitrary Markdown edits in non-APD repos or scratch artifacts.
 ---
 
 # using-agent-practice-docs
