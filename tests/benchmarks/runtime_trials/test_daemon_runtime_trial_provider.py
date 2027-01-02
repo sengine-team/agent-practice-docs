@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -83,10 +84,14 @@ def _accept_child_pid(server: socket.socket) -> tuple[socket.socket, int]:
     return conn, int(raw)
 
 
-def _wait_for_socket_eof(conn: socket.socket) -> None:
+def _wait_for_socket_eof(conn: socket.socket, pid: int) -> None:
     conn.settimeout(2.0)
     while conn.recv(64):
         pass
+    # Kernel exit closes fds slightly before /proc/<pid>/stat flips to Z.
+    deadline = time.monotonic() + 2.0
+    while not _process_has_exited(pid) and time.monotonic() < deadline:
+        os.sched_yield()
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
@@ -123,7 +128,7 @@ def test_default_child_launcher_survives_creating_thread_exit(tmp_path: Path) ->
 
             supervisor.terminate()
             supervisor.wait(timeout=3.0)
-            _wait_for_socket_eof(conn)
+            _wait_for_socket_eof(conn, child_pid)
 
             assert _process_has_exited(child_pid)
         finally:
@@ -196,7 +201,7 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
 
             parent.send_signal(parent_signal)
             parent.wait(timeout=2.0)
-            _wait_for_socket_eof(conn)
+            _wait_for_socket_eof(conn, child_pid)
 
             assert _process_has_exited(child_pid)
         finally:
