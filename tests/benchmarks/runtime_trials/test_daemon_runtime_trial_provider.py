@@ -8,7 +8,6 @@ import socket
 import subprocess
 import sys
 import threading
-import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -68,48 +67,75 @@ def test_default_child_launcher_rejects_non_linux_platform(monkeypatch: pytest.M
         trial_child.launch_owned_child(["harmless-child"])
 
 
+def _listen_child_socket(sock_path: Path) -> socket.socket:
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(str(sock_path))
+    server.listen(1)
+    server.settimeout(2.0)
+    return server
+
+
+def _accept_child_pid(server: socket.socket) -> tuple[socket.socket, int]:
+    conn, _ = server.accept()
+    conn.settimeout(2.0)
+    raw = conn.recv(64).decode("utf-8").strip()
+    assert raw, "invented child closed socket without sending pid"
+    return conn, int(raw)
+
+
+def _wait_for_socket_eof(conn: socket.socket) -> None:
+    conn.settimeout(2.0)
+    while conn.recv(64):
+        pass
+
+
 @pytest.mark.skipif(sys.platform != "linux", reason="parent-death cleanup is Linux-specific")
 def test_default_child_launcher_survives_creating_thread_exit(tmp_path: Path) -> None:
     """A successful loader thread ending must not terminate its running candidate child."""
-    child_pid_file = tmp_path / "child.pid"
+    child_sock = tmp_path / "child.sock"
     child_code = (
-        "from pathlib import Path\n"
-        "import os\n"
-        "import sys\n"
-        "import time\n"
-        "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
+        "import os, socket, sys, time\n"
+        "s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+        "s.connect(sys.argv[1])\n"
+        "s.sendall(f'{os.getpid()}\\n'.encode('utf-8'))\n"
         "time.sleep(30)\n"
     )
     launched: list[subprocess.Popen[bytes]] = []
-
-    def launch_from_loader_thread() -> None:
-        launched.append(
-            trial_child.launch_owned_child([sys.executable, "-c", child_code, str(child_pid_file)])
-        )
-
-    loader = threading.Thread(target=launch_from_loader_thread)
-    loader.start()
-    loader.join(timeout=2.0)
-    assert not loader.is_alive()
-    assert len(launched) == 1
-    child_pid: int | None = None
-    supervisor = launched[0]
+    server = _listen_child_socket(child_sock)
+    conn: socket.socket | None = None
     try:
-        child_pid = _wait_for_child_pid(child_pid_file)
-        assert child_pid is not None, "invented child did not start"
-        assert not _process_has_exited(child_pid)
 
-        supervisor.terminate()
-        supervisor.wait(timeout=3.0)
-        _wait_for_exit(child_pid)
+        def launch_from_loader_thread() -> None:
+            launched.append(
+                trial_child.launch_owned_child([sys.executable, "-c", child_code, str(child_sock)])
+            )
 
-        assert _process_has_exited(child_pid)
+        loader = threading.Thread(target=launch_from_loader_thread)
+        loader.start()
+        loader.join(timeout=2.0)
+        assert not loader.is_alive()
+        assert len(launched) == 1
+        child_pid: int | None = None
+        supervisor = launched[0]
+        try:
+            conn, child_pid = _accept_child_pid(server)
+            assert not _process_has_exited(child_pid)
+
+            supervisor.terminate()
+            supervisor.wait(timeout=3.0)
+            _wait_for_socket_eof(conn)
+
+            assert _process_has_exited(child_pid)
+        finally:
+            if supervisor.poll() is None:
+                supervisor.kill()
+                supervisor.wait(timeout=2.0)
+            if child_pid is not None and not _process_has_exited(child_pid):
+                os.kill(child_pid, signal.SIGKILL)
     finally:
-        if supervisor.poll() is None:
-            supervisor.kill()
-            supervisor.wait(timeout=2.0)
-        if child_pid is not None and not _process_has_exited(child_pid):
-            os.kill(child_pid, signal.SIGKILL)
+        if conn is not None:
+            conn.close()
+        server.close()
 
 
 def _process_has_exited(pid: int) -> bool:
@@ -120,22 +146,6 @@ def _process_has_exited(pid: int) -> bool:
     except (FileNotFoundError, ProcessLookupError):
         return True
     return len(fields) > 2 and fields[2] == "Z"
-
-
-def _wait_for_child_pid(pid_file: Path) -> int | None:
-    """Return the pid the invented child wrote, or None if it did not appear in time."""
-    deadline = time.monotonic() + 2.0
-    while time.monotonic() < deadline:
-        if pid_file.exists():
-            return int(pid_file.read_text(encoding="utf-8"))
-        time.sleep(0.01)
-    return None
-
-
-def _wait_for_exit(pid: int) -> None:
-    deadline = time.monotonic() + 2.0
-    while time.monotonic() < deadline and not _process_has_exited(pid):
-        time.sleep(0.01)
 
 
 def _parent_death_signals() -> list[signal.Signals]:
@@ -154,13 +164,12 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
     tmp_path: Path, parent_signal: signal.Signals
 ) -> None:
     """The Linux exec helper carries parent death through the target exec boundary."""
-    child_pid_file = tmp_path / "child.pid"
+    child_sock = tmp_path / "child.sock"
     child_code = (
-        "from pathlib import Path\n"
-        "import os\n"
-        "import sys\n"
-        "import time\n"
-        "Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
+        "import os, socket, sys, time\n"
+        "s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+        "s.connect(sys.argv[1])\n"
+        "s.sendall(f'{os.getpid()}\\n'.encode('utf-8'))\n"
         "time.sleep(30)\n"
     )
     parent_code = (
@@ -172,28 +181,34 @@ def test_default_child_launcher_stops_invented_child_when_owner_dies(
         "Path(sys.argv[2]).write_text(str(child.pid), encoding='utf-8')\n"
         "time.sleep(30)\n"
     )
-    parent = subprocess.Popen(
-        [sys.executable, "-c", parent_code, str(child_pid_file), str(tmp_path / "owner.pid")],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    child_pid: int | None = None
+    server = _listen_child_socket(child_sock)
+    conn: socket.socket | None = None
     try:
-        child_pid = _wait_for_child_pid(child_pid_file)
-        assert child_pid is not None, "invented child did not start"
+        parent = subprocess.Popen(
+            [sys.executable, "-c", parent_code, str(child_sock), str(tmp_path / "owner.pid")],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        child_pid: int | None = None
+        try:
+            conn, child_pid = _accept_child_pid(server)
 
-        parent.send_signal(parent_signal)
-        parent.wait(timeout=2.0)
-        _wait_for_exit(child_pid)
-
-        assert _process_has_exited(child_pid)
-    finally:
-        if parent.poll() is None:
-            parent.kill()
+            parent.send_signal(parent_signal)
             parent.wait(timeout=2.0)
-        if child_pid is not None and not _process_has_exited(child_pid):
-            os.kill(child_pid, signal.SIGKILL)
+            _wait_for_socket_eof(conn)
+
+            assert _process_has_exited(child_pid)
+        finally:
+            if parent.poll() is None:
+                parent.kill()
+                parent.wait(timeout=2.0)
+            if child_pid is not None and not _process_has_exited(child_pid):
+                os.kill(child_pid, signal.SIGKILL)
+    finally:
+        if conn is not None:
+            conn.close()
+        server.close()
 
 
 def test_reranking_provider_starts_only_a_rank_pooling_reranker(tmp_path: Path) -> None:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import time
 import unittest.mock as mock
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -245,10 +244,13 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
     original_build_tools = server_lazy_tools.build_tools
     build_count: dict[str, int] = {"n": 0}
     barrier = threading.Barrier(8)
+    release = threading.Event()
+    finished_lock = threading.Lock()
+    other_finished = 0
 
     def counting_build_tools(repo_path: Path) -> _srv_state.Tools:
         build_count["n"] += 1
-        time.sleep(0.05)
+        assert release.wait(timeout=5.0)
         return original_build_tools(repo_path)
 
     with (
@@ -258,13 +260,24 @@ def test_build_server_concurrent_first_calls_initialize_tools_once(tmp_path: Pat
         mcp = _srv.build_server(repo)
 
         def worker() -> None:
-            barrier.wait()
-            asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))
+            nonlocal other_finished
+            barrier.wait(timeout=5.0)
+            result = asyncio.run(mcp.call_tool("agent_practice_docs_status", {}))
+            if '"initializing": true' in str(result).lower():
+                with finished_lock:
+                    other_finished += 1
+                    if other_finished == 7:
+                        release.set()
 
-        with ThreadPoolExecutor(max_workers=8) as pool:
-            for call in [pool.submit(worker) for _ in range(8)]:
-                call.result()
+        try:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = [pool.submit(worker) for _ in range(8)]
+                for call in futures:
+                    call.result()
+        finally:
+            release.set()
 
+    assert other_finished == 7
     assert build_count["n"] == 1
 
 

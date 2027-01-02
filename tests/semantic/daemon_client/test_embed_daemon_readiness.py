@@ -153,10 +153,23 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
     monkeypatch.setattr(startup.subprocess, "Popen", FailPopen)
 
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    poll_seen = threading.Event()
     started = threading.Event()
+    real_can_connect = startup.daemon_connect.can_connect
+
+    def observing_can_connect(
+        target: Path, *, timeout_sec: float = 0.05, tighten_mode: bool = True
+    ) -> bool:
+        connected = real_can_connect(target, timeout_sec=timeout_sec, tighten_mode=tighten_mode)
+        if not connected:
+            poll_seen.set()
+        return connected
+
+    monkeypatch.setattr(startup.daemon_connect, "can_connect", observing_can_connect)
 
     def bring_up_socket() -> None:
-        time.sleep(0.3)
+        if not poll_seen.wait(timeout=5.0):
+            return
         server.bind(str(path))
         path.chmod(0o600)
         server.listen(1)
@@ -167,8 +180,10 @@ def test_connect_wait_picks_up_socket_appearing_mid_wait(
     try:
         # Returns (does not raise) once the socket appears within the wait budget.
         startup.ensure_daemon(path)
+        assert poll_seen.is_set()
         assert started.is_set()
     finally:
+        poll_seen.set()
         binder.join(timeout=1.0)
         server.close()
         if path.exists():

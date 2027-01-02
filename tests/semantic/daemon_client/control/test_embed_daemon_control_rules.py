@@ -6,6 +6,7 @@ daemon's own command line rather than to the install that started it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -215,7 +216,8 @@ def _start_real_daemon(path: Path, nonce: str) -> subprocess.Popen[bytes]:
         if process.poll() is not None or time.monotonic() > deadline:
             process.kill()
             raise AssertionError("test daemon did not start")
-        time.sleep(0.02)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(timeout=0.02)
     return process
 
 
@@ -271,14 +273,14 @@ def test_stop_accepts_a_daemon_started_by_another_install(
 
 
 def _serve_in_thread(path: Path, nonce: str) -> threading.Thread:
+    ready = threading.Event()
     thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce=nonce),
+        target=lambda: daemon.serve(
+            path, idle_ttl_sec=30.0, expected_nonce=nonce, on_ready=ready.set
+        ),
     )
     thread.start()
-    deadline = time.monotonic() + 2
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    assert ready.wait(timeout=2.0), "test daemon thread did not become ready"
     return thread
 
 

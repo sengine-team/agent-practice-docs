@@ -62,26 +62,33 @@ def test_candidate_concurrent_ensure_loads_one_shared_provider(
     running_candidate: tuple[RunningDaemon, FakeProvider],
 ) -> None:
     daemon, provider = running_candidate
-    provider.load_delay_sec = 0.03
+    load_started = threading.Event()
+    load_gate = threading.Event()
+    provider.load_started = load_started
+    provider.load_gate = load_gate
+    barrier = threading.Barrier(4)
     responses: list[dict[str, object]] = []
-    threads = [
-        threading.Thread(target=lambda: responses.append(daemon.request({"op": "ensure"})))
-        for _ in range(4)
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    deadline = time.monotonic() + 1.0
-    while True:
-        response = daemon.request({"op": "status"})
-        result = response["result"]
-        assert isinstance(result, dict)
-        if result["state"] == "ready":
-            break
-        assert time.monotonic() < deadline, "candidate did not become ready"
-        time.sleep(0.01)
 
+    def send_ensure() -> None:
+        barrier.wait(timeout=5.0)
+        responses.append(daemon.request({"op": "ensure"}))
+
+    threads = [threading.Thread(target=send_ensure) for _ in range(4)]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=5.0)
+        assert load_started.wait(timeout=2.0), "candidate loader did not start"
+    finally:
+        load_gate.set()
+
+    embed_response = daemon.request({"op": "embed_query", "text": "ready"})
+    assert embed_response["ok"] is True
+    status = daemon.request({"op": "status"})
+    result = status["result"]
+    assert isinstance(result, dict)
+    assert result["state"] == "ready"
     assert len(responses) == 4
     assert provider.loads == 1
 
@@ -117,10 +124,7 @@ def test_candidate_unload_reloads_through_existing_idle_reaper(
     daemon = start_trial_daemon(tmp_path, provider, configuration=configuration)
     try:
         daemon.request({"op": "ensure"})
-        deadline = time.monotonic() + 1.0
-        while provider.unloads == 0:
-            assert time.monotonic() < deadline, "candidate did not unload"
-            time.sleep(0.01)
+        assert provider.unloaded.wait(timeout=2.0), "candidate did not unload"
         response = daemon.request({"op": "embed_query", "text": "reload"})
     finally:
         daemon.close()

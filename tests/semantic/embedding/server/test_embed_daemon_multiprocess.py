@@ -133,7 +133,8 @@ def _wait_connectable(path: Path, proc: subprocess.Popen[bytes], log: Path) -> N
                 f"daemon exited early rc={proc.returncode}; log:\n"
                 f"{log.read_text(encoding='utf-8', errors='replace')}"
             )
-        time.sleep(0.05)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=0.05)
     raise AssertionError(
         f"daemon socket never became connectable; log:\n"
         f"{log.read_text(encoding='utf-8', errors='replace')}"

@@ -147,14 +147,21 @@ def test_reaper_unloads_after_short_idle(
 
     # A real reaper thread with a tiny idle budget should unload without any embed activity.
     host.model_idle_sec = 0.05
+    unloaded = threading.Event()
+    real_unload_if_idle = host.unload_if_idle
+
+    def observing_unload_if_idle(idle_sec: float) -> bool:
+        did_unload = real_unload_if_idle(idle_sec)
+        if did_unload:
+            unloaded.set()
+        return did_unload
+
+    monkeypatch.setattr(host, "unload_if_idle", observing_unload_if_idle)
     stop = threading.Event()
     reaper = threading.Thread(target=housekeeping.watch_idle, args=(host, stop), daemon=True)
     reaper.start()
     try:
-        deadline = time.monotonic() + 2.0
-        while host.loader_state()[0] != "unloaded":
-            assert time.monotonic() < deadline, "reaper did not unload the idle model"
-            time.sleep(0.02)
+        assert unloaded.wait(timeout=2.0), "reaper did not unload the idle model"
     finally:
         stop.set()
         reaper.join(timeout=1.0)
@@ -175,15 +182,19 @@ def test_in_flight_encode_is_never_unloaded(
     host._last_embed = time.monotonic() - 100.0  # idle exceeded
 
     unloaded_flag: list[bool] = []
+    reaper_entered = threading.Event()
 
     def attempt_unload() -> None:
+        reaper_entered.set()
         unloaded_flag.append(host.unload_if_idle(0.01))
 
     with host.model_lock:
         reaper = threading.Thread(target=attempt_unload, daemon=True)
         reaper.start()
-        # While the encode holds the lock, the reaper cannot unload.
-        time.sleep(0.2)
+        assert reaper_entered.wait(timeout=2.0)
+        # While the encode holds the lock, the reaper blocks and cannot unload.
+        reaper.join(timeout=0.05)
+        assert reaper.is_alive()
         assert calls["unload"] == []
         assert host.loader_state()[0] == "ready"
 

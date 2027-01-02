@@ -527,6 +527,7 @@ def test_request_returns_none_for_oversized_daemon_response(
 def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> None:
     path = tmp_path / "silent.sock"
     ready = threading.Event()
+    release = threading.Event()
 
     def server() -> None:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -535,16 +536,18 @@ def test_request_once_times_out_when_daemon_does_not_respond(tmp_path: Path) -> 
         ready.set()
         conn, _ = sock.accept()
         with conn, sock:
-            time.sleep(0.5)
+            release.wait(timeout=5.0)
 
     thread = threading.Thread(target=server)
     thread.start()
     assert ready.wait(timeout=1)
 
-    start = time.monotonic()
-    with pytest.raises(TimeoutError):
-        embed_client.request_once(path, {"op": "status"}, timeout_sec=0.05)
-    elapsed = time.monotonic() - start
-
-    thread.join(timeout=1)
+    try:
+        start = time.monotonic()
+        with pytest.raises(TimeoutError):
+            embed_client.request_once(path, {"op": "status"}, timeout_sec=0.05)
+        elapsed = time.monotonic() - start
+    finally:
+        release.set()
+        thread.join(timeout=1)
     assert elapsed < 0.3

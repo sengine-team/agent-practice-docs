@@ -6,7 +6,6 @@ from __future__ import annotations
 import json
 import os
 import threading
-import time
 from typing import TYPE_CHECKING, NoReturn
 
 import pytest
@@ -41,17 +40,22 @@ def test_daemon_status_does_not_spawn_when_socket_is_missing(tmp_path: Path) -> 
     assert "metadata_binding_error" not in status
 
 
+def _start_daemon(path: Path, *, nonce: str) -> threading.Thread:
+    ready = threading.Event()
+    thread = threading.Thread(
+        target=lambda: daemon.serve(
+            path, idle_ttl_sec=30.0, expected_nonce=nonce, on_ready=ready.set
+        ),
+    )
+    thread.start()
+    assert ready.wait(timeout=2.0), "embed daemon did not become ready"
+    return thread
+
+
 def test_stop_daemon_sends_nonce_shutdown_without_spawning(tmp_path: Path) -> None:
     path = tmp_path / "shutdown.sock"
     daemon_files.write_metadata(path, nonce="secret", pid=None, command=None)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, nonce="secret")
 
     result = control.stop_daemon(path, timeout_sec=1.0)
 
@@ -85,14 +89,7 @@ def test_stop_daemon_refuses_metadata_for_different_socket(tmp_path: Path) -> No
     metadata_path = daemon_names.metadata_file_path(path)
     daemon_files.write_metadata(other_path, nonce="secret", pid=None, command=None)
     daemon_names.metadata_file_path(other_path).replace(metadata_path)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, nonce="secret")
 
     try:
         result = control.stop_daemon(path, timeout_sec=0.2)
@@ -131,14 +128,7 @@ def test_stop_daemon_accepts_metadata_from_a_different_source(tmp_path: Path) ->
         encoding="utf-8",
     )
     metadata_path.chmod(0o600)
-    thread = threading.Thread(
-        target=lambda: daemon.serve(path, idle_ttl_sec=30.0, expected_nonce="secret"),
-    )
-    thread.start()
-    deadline = time.monotonic() + 1
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
+    thread = _start_daemon(path, nonce="secret")
 
     try:
         result = control.stop_daemon(path, timeout_sec=1.0)

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from agent_practice_docs.core import search_budget
 from agent_practice_docs.core.search_budget import (
     SearchBudget,
     SearchDeadlineExceeded,
@@ -62,14 +63,18 @@ def test_search_budget_caps_executemany_on_an_existing_connection(tmp_path: Path
         connection.close()
 
 
-def test_search_budget_rolls_back_an_expired_replacement_transaction(tmp_path: Path) -> None:
+def test_search_budget_rolls_back_an_expired_replacement_transaction(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     connection = connect(str(tmp_path / "index.db"))
     connection.execute("CREATE TABLE entries(value)")
     connection.commit()
+    now = 100.0
+    monkeypatch.setattr(search_budget.time, "monotonic", lambda: now)
     try:
-        with use_search_budget(SearchBudget(time.monotonic() + 0.03, threading.Event())):
+        with use_search_budget(SearchBudget(100.03, threading.Event())):
             connection.execute("INSERT INTO entries VALUES (1)")
-            time.sleep(0.04)
+            now = 100.04
             with pytest.raises(SearchDeadlineExceeded):
                 connection.commit()
         assert not connection.in_transaction

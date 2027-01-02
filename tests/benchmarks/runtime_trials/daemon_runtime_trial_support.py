@@ -91,9 +91,13 @@ class FakeProvider:
     # When set, a load waits until the test sets this event, so "still loading" does not
     # depend on how fast the machine is.
     load_gate: threading.Event | None = None
+    load_started: threading.Event | None = None
+    unloaded: threading.Event = field(default_factory=threading.Event)
 
     def ensure_loaded(self) -> bool:
         self.loads += 1
+        if self.load_started is not None:
+            self.load_started.set()
         if self.load_delay_sec:
             time.sleep(self.load_delay_sec)
         if self.load_gate is not None:
@@ -116,6 +120,7 @@ class FakeProvider:
 
     def unload(self) -> None:
         self.unloads += 1
+        self.unloaded.set()
 
     def model_device(self) -> str | None:
         return "cpu"
@@ -199,6 +204,7 @@ def start_trial_daemon(
 ) -> RunningDaemon:
     socket_path = tmp_path / "trial.sock"
     nonce = "trial-nonce"
+    ready = threading.Event()
     thread = threading.Thread(
         target=embed_daemon.serve,
         kwargs={
@@ -207,21 +213,14 @@ def start_trial_daemon(
             "expected_nonce": nonce,
             "provider": provider,
             "configuration": configuration.daemon_configuration(),
+            "on_ready": ready.set,
         },
         daemon=True,
     )
     thread.start()
+    assert ready.wait(timeout=5.0), "trial daemon did not become ready"
+    assert thread.is_alive(), "trial daemon exited before listening"
     daemon = RunningDaemon(socket_path, nonce, thread)
-    deadline = time.monotonic() + 5.0
-    while True:
-        assert thread.is_alive(), "trial daemon exited before listening"
-        try:
-            response = daemon.request({"op": "status"})
-        except OSError:
-            assert time.monotonic() < deadline, "trial daemon did not accept connections"
-            time.sleep(0.01)
-            continue
-        if response.get("ok") is True:
-            return daemon
-        assert time.monotonic() < deadline, f"trial daemon returned unexpected status: {response!r}"
-        time.sleep(0.01)
+    response = daemon.request({"op": "status"})
+    assert response.get("ok") is True, f"trial daemon returned unexpected status: {response!r}"
+    return daemon

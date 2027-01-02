@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 import socket
 import threading
-import time
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -83,16 +82,13 @@ def _start_tcp_server(
 
 
 def _wait_ready(endpoint: RemoteEndpoint, token: str) -> None:
-    embed_client.request_once_remote(endpoint, {"op": "ensure"}, token=token)
-    deadline = time.monotonic() + 5.0
-    while time.monotonic() < deadline:
-        out = embed_client.request_once_remote(endpoint, {"op": "status"}, token=token)
-        if out.ok and isinstance(out.result, dict):
-            payload = cast("dict[str, object]", out.result)
-            if payload.get("state") == "ready":
-                return
-        time.sleep(0.02)
-    raise AssertionError("remote daemon did not become ready")
+    out = embed_client.request_once_remote(endpoint, {"op": "ensure"}, token=token)
+    assert out.ok is True, f"ensure failed: {out!r}"
+    # An embed request joins the background loader inside the server before replying.
+    probe = embed_client.request_once_remote(
+        endpoint, {"op": "embed_query", "text": "warmup"}, token=token
+    )
+    assert probe.ok is True, f"remote daemon did not become ready: {probe!r}"
 
 
 @pytest.mark.parametrize("scheme", ["tcp", "http"])

@@ -15,7 +15,7 @@ import threading
 import time
 from typing import TYPE_CHECKING, cast
 
-from agent_practice_docs.semantic import daemon_connect, daemon_files, daemon_framing, daemon_names
+from agent_practice_docs.semantic import daemon_files, daemon_framing, daemon_names
 from agent_practice_docs.semantic.daemon_client import client as embed_client
 from agent_practice_docs.semantic.daemon_client import control, readiness, startup
 from agent_practice_docs.semantic.embedding import embed
@@ -83,17 +83,19 @@ def _serve_in_thread(
     """Start a real daemon on ``path`` and point the client path at it."""
     daemon_files.write_metadata(path, nonce=NONCE, pid=None, command=None)
     monkeypatch.setattr(daemon_names, "socket_path", lambda: path)
+    ready = threading.Event()
     thread = threading.Thread(
         target=lambda: daemon.serve_host(
-            host or ModelHost(path), path, idle_ttl_sec=30.0, expected_nonce=NONCE
+            host or ModelHost(path),
+            path,
+            idle_ttl_sec=30.0,
+            expected_nonce=NONCE,
+            on_ready=ready.set,
         ),
         daemon=True,
     )
     thread.start()
-    deadline = time.monotonic() + 2.0
-    while not daemon_connect.can_connect(path):
-        assert time.monotonic() < deadline, "daemon socket never became connectable"
-        time.sleep(0.01)
+    assert ready.wait(timeout=2.0), "daemon socket never became connectable"
     return thread
 
 

@@ -5,11 +5,12 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import select
 import signal
 import subprocess
 import sys
-import time
 from pathlib import Path
+from typing import IO
 
 import pytest
 
@@ -47,12 +48,18 @@ def _sleeper_serving(path: Path) -> list[str]:
     return [
         sys.executable,
         "-c",
-        "import time; time.sleep(30)",
+        "import sys; print('ready', flush=True); sys.stdin.read()",
         "agent_practice_docs.semantic.daemon",
         "serve",
         "--socket",
         str(path),
     ]
+
+
+def _read_pipe_line(stream: IO[bytes], timeout: float = 5.0) -> str:
+    readable, _, _ = select.select([stream], [], [], timeout)
+    assert readable, "child process did not signal readiness in time"
+    return stream.readline().decode("utf-8").strip()
 
 
 def test_kill_daemon_signals_only_matching_recorded_process(
@@ -92,35 +99,26 @@ def test_kill_daemon_signals_only_matching_recorded_process(
 def test_kill_daemon_treats_non_child_zombie_as_exited(tmp_path: Path) -> None:
     path = tmp_path / "non-child-zombie.sock"
     metadata_path = daemon_names.metadata_file_path(path)
-    pid_file = tmp_path / "child.pid"
     parent_code = (
-        "import subprocess, sys, time\n"
-        "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)',"
-        " 'agent_practice_docs.semantic.daemon', 'serve', '--socket', sys.argv[2]])\n"
-        "open(sys.argv[1], 'w', encoding='utf-8').write(str(child.pid))\n"
-        "time.sleep(30)\n"
+        "import subprocess, sys\n"
+        "child = subprocess.Popen("
+        "[sys.executable, '-c', 'import sys; print(\"ready\", flush=True); sys.stdin.read()',"
+        " 'agent_practice_docs.semantic.daemon', 'serve', '--socket', sys.argv[1]], "
+        "stdin=subprocess.PIPE, stdout=subprocess.PIPE)\n"
+        "assert child.stdout is not None and child.stdout.readline().strip() == b'ready'\n"
+        "print(child.pid, flush=True)\n"
+        "sys.stdin.read()\n"
     )
     parent = subprocess.Popen(
-        [sys.executable, "-c", parent_code, str(pid_file), str(path)],
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        [sys.executable, "-c", parent_code, str(path)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
-    child_pid: int | None = None
     try:
-        deadline = time.monotonic() + 2
-        while time.monotonic() < deadline and child_pid is None:
-            if pid_file.exists():
-                child_pid = int(pid_file.read_text(encoding="utf-8"))
-                break
-            time.sleep(0.01)
-        assert child_pid is not None
-        command: list[str] | None = None
-        deadline = time.monotonic() + 1
-        while time.monotonic() < deadline and command is None:
-            command = daemon_stale.process_command(child_pid)
-            if command is None:
-                time.sleep(0.01)
+        assert parent.stdout is not None
+        child_pid = int(_read_pipe_line(parent.stdout))
+        command = daemon_stale.process_command(child_pid)
         assert command is not None
         daemon_files.write_metadata(path, nonce="secret", pid=child_pid, command=command)
 
@@ -259,17 +257,14 @@ def test_kill_daemon_reaps_child_and_cleans_metadata(tmp_path: Path) -> None:
     metadata_path = daemon_names.metadata_file_path(path)
     process = subprocess.Popen(
         _sleeper_serving(path),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
     )
     try:
-        deadline = time.monotonic() + 1
-        command: list[str] | None = None
-        while time.monotonic() < deadline and command is None:
-            command = daemon_stale.process_command(process.pid)
-            if command is None:
-                time.sleep(0.01)
+        assert process.stdout is not None
+        assert _read_pipe_line(process.stdout) == "ready"
+        command = daemon_stale.process_command(process.pid)
         assert command is not None
         daemon_files.write_metadata(path, nonce="secret", pid=process.pid, command=command)
 

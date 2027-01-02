@@ -367,7 +367,6 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
 ) -> None:
     import socket
     import threading
-    import time
 
     import agent_practice_docs.semantic.embedding.embed as m
     from agent_practice_docs.semantic import daemon_files
@@ -426,6 +425,7 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
 
         monkeypatch.setattr(daemon_names, "socket_path", _local_socket)
         daemon_files.write_metadata(local_sock, nonce="local-nonce", pid=None, command=None)
+        ready = threading.Event()
         thread = threading.Thread(
             target=daemon.serve,
             args=(local_sock,),
@@ -433,14 +433,13 @@ def test_embed_remote_unreachable_falls_back_to_real_local_unix_daemon(
                 "idle_ttl_sec": 2.0,
                 "expected_nonce": "local-nonce",
                 "provider": _LocalProvider(),
+                "on_ready": ready.set,
             },
             daemon=True,
         )
         thread.start()
         try:
-            deadline = time.monotonic() + 5.0
-            while not daemon_connect.can_connect(local_sock) and time.monotonic() < deadline:
-                time.sleep(0.02)
+            assert ready.wait(timeout=5.0), "local fallback daemon did not become ready"
             assert m.ensure_loaded() is True
             assert m.model_revision() == "rev-local-fallback"
             vec = m.embed_query("query during server outage")
