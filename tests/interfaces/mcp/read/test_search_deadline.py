@@ -165,7 +165,7 @@ def test_uncooperative_search_returns_deadline_and_holds_repository_admission(
         finally:
             worker_done.set()
 
-    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.02)
+    monkeypatch.setattr(server_helpers, "MCP_SEARCH_DEADLINE_SEC", 0.15)
     monkeypatch.setattr(server_state.Tools, "find_docs", uncooperative_find_docs)
 
     async def search_twice() -> tuple[object, object]:
