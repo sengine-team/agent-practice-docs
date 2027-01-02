@@ -14,9 +14,9 @@ delivers the result.
 
 The judgment-heavy rewrite belongs to the `readability-editor` agent (`agents/readability-editor.md`,
 and `agents/readability-editor.toml` for Codex). The marketplace install vendors it so the host can
-dispatch it. Both forms pin the mid tier: `model: sonnet` on Claude, and `model = "gpt-5.6-terra"`
-with `model_reasoning_effort = "high"` on Codex. So the rewrite never silently inherits the
-session's flagship model.
+dispatch it. Both forms pin the configured mid tier (`model: sonnet` on Claude, and the mid-tier
+model with `model_reasoning_effort = "high"` in `agents/readability-editor.toml` on Codex) so the
+rewrite never silently inherits the session's flagship model.
 
 ## Operating principles
 
